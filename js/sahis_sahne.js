@@ -33,7 +33,7 @@ BOSLAR.push(
 
 const _yer3 = (g, x, z, yon, boy, ek = {}) => ({ g, x, y: 0, z, yon, boy, poz: 0, ...ek });
 const _bak = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
-const ANLATICI = { ad: "anlatici", kadin: false, perde: 0.8, hiz: 0.94, f0: 100, boy: 0.92, dev: false, no: 4, e: 0 };
+const ANLATICI = { ad: "anlatici", sessiz: true, no: 0, e: 0 };   // anlatıcının kaydı yok: yalnızca yazı
 
 class Sahne3 {
   constructor(o, ad, sonra) {
@@ -50,7 +50,7 @@ class Sahne3 {
     this.k?.f?.(1, this.k.sure, 0); this.i++; this.k = this.kare[this.i]; this.t = 0; this.harf = 0;
     if (!this.k) { this.k = this.kare[this.i - 1]; return this.kapat(); }
     const k = this.k; if (k.arena != null) this.A = S3.arena(k.arena, !k.asil); k.basla?.();
-    if (k.soz) { const [, , kisi] = this.kim(k.soz[0]); Konus.de(k.soz[1], kisi, 2); if (k.nara) Kayitli.cal(kisi, k.nara, 0.8); }
+    if (k.soz) { const [, , kisi] = this.kim(k.soz[0]); Konus.de(k.soz[1], kisi, 2); if (k.nara && !Konus.mesgul()) Kayitli.cal(kisi, k.nara, 0.8); }
     if (k.ses) efekt_sesi(k.ses, this.o.ses);
   }
   kapat() { if (this.son) return; this.son = true; Konus.sus(); this.o.sahne3 = null; girdi.dx = girdi.dy = 0; this.sonra(); }
@@ -87,12 +87,11 @@ class Sahne3 {
     if (k.goz != null) { const g = typeof k.goz === "function" ? k.goz(u, this.t) : k.goz; panel([0, 0, W, 300 * g], [0, 0, 0], 255, undefined, 0); panel([0, H - 300 * g, W, 300 * g], [0, 0, 0], 255, undefined, 0); }
     if (kr > 0) panel([0, 0, W, H], k.kararma_renk || [0, 0, 0], Math.min(255, kr * 255), undefined, 0);
     k.baslik && k.baslik(this.t);
-    if (k.soz) { const [ad, rk] = this.kim(k.soz[0]), m = Dil.cevir(k.soz[1]).slice(0, Math.trunc(this.harf)); if (ad) this.o.konusma_kutusu(ad, rk, m, 430); else { const q = _bol(m, 20, 760); q.forEach((s, i) => yaz(s, 500, (k.secim ? 405 : 480) + i * 28, [255, 240, 215], 21, undefined, true)); } }
+    if (k.soz) { const [ad, rk] = this.kim(k.soz[0]), tam = Dil.cevir(k.soz[1]), m = tam.slice(0, Math.trunc(this.harf)); if (ad) this.o.konusma_kutusu(ad, rk, m, 430, tam); else { const [L, b] = metin_sigdir(tam, k.secim ? 860 : 780, k.secim ? [[20, 1], [17, 1], [14, 1]] : [[20, 2], [18, 3], [16, 3]]); ilk_harfler(L, m.length).forEach((s, i) => { if (s) yaz_ham(s, 500, (k.secim ? 405 : L.length > 2 ? 470 : 480) + i * (L.length > 2 ? 25 : 28), [255, 240, 215], b, undefined, true, 900); }); } }
     if (k.secim) k.secim.forEach(([m, , rk, alt], i) => this.o.buton(m, 90 + i * 430, 446, 390, 74, () => this.sec(i), rk, 21, true, alt)); else yaz(Kol.aktif ? `${Kol.dugme_adi(0)}: ilerle` : "TIK: ilerle   ESC: geç", 905, 580, GRI, 13);
   }
 }
 const ara3 = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
-function _bol(m, boy, en) { const L = []; let s = ""; for (const k of m.split(" ")) { if (s && font(boy).size(s + k)[0] > en) { L.push(s); s = ""; } s += k + " "; } L.push(s); return L; }
 
 /** büyük başlık yazısı: yandan kayarak gelir */
 const _baslik3 = (ust, ad, alt, rk) => t => { const q = yumusa(Math.min(1, t * 1.8)), x = 500 - (1 - q) * 300; yaz(ust, x, 92, [235, 225, 255], 18, undefined, true); yaz(ad, 500 + (1 - q) * 300, 138, rk, 54, undefined, "baslik", 900); yaz(alt, x, 184, ALTIN, 18, undefined, true); };

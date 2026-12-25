@@ -147,19 +147,37 @@ class Sahis {
     if (this.run) { this.run.dx += girdi.dx; this.run.dy += girdi.dy; } else if (document.pointerLockElement === tuval || window.TEST || this.kilitsiz) { this.yon -= girdi.dx * k; this.egim -= girdi.dy * k; }
     girdi.dx = girdi.dy = 0;
     if (Kol.aktif) {
-      const [x, y] = Kol.sag, u = Math.hypot(x, y);
-      if (this.run) { this.run.kx = x; this.run.ky = y; } else if (u) {
-        let yavas = 1; const a = this.goz(), d = this.bakis();  // hedefin üstünde çubuk yavaşlar
-        for (const b of this.boslar) { const v = v_fark([b.x, b.y - b.boy * 0.5, b.z], a), l = v_boy(v); if (v_ic(v, d) / l > Math.cos(0.09 + b.boy * 0.3 / l)) yavas = 0.45; }
-        this.yon -= x * u * 3.1 * dt * yavas * this.o.hassas / 100; this.egim -= y * u * 2.1 * dt * yavas * this.o.hassas / 100;
+      const o = this.o, [x, y, u] = Kol.bakis3(dt);
+      if (this.run) [this.run.kx, this.run.ky] = Kol.sag; else {
+        const T = o.kol_yardim ? this.nisan_hedefi() : null, h = o.kol_hiz / 100, yavas = T && T.f < T.ic ? 0.5 : 1;   // hedefin üstünde çubuk yavaşlar
+        this.yon -= x * 3.5 * dt * yavas * h; this.egim -= y * 2.4 * dt * yavas * h * (o.kol_ters ? -1 : 1);
+        if (T && T.f < T.dis && (u || Kumanda.basili3("ates") || Math.hypot(this.vx, this.vz) > 90)) {                  // hafif çekim: hedefi bırakmadan takip
+          const g = Math.min(1, dt * 2.6 * (1 - T.f / T.dis)); this.yon += T.y * g; this.egim += T.e * g * 0.8;
+        }
       }
       this.kol();
+    }
+    if (this.donus > 0) {                                     // "bossa dön": kamera yumuşakça hedefe çevrilir
+      this.donus -= dt; const T = this.nisan_hedefi(true); if (T) { const g = Math.min(1, dt * 15); this.yon += T.y * g; this.egim += T.e * g; }
     }
     this.egim = sinirla(this.egim, -1.35, 1.35);
   }
 
+  /** bakışa en yakın boss (yoksa kapı): açı farkları ve görünen büyüklüğü */
+  nisan_hedefi(kapi = false) {
+    const a = this.goz(); let en = null; const L = this.boslar.filter(b => !(b.sakla > 0)).map(b => [b.x, b.y - b.boy * 0.52, b.z, b.r + b.boy * 0.12]);
+    if (kapi && !L.length && this.portal) L.push([0, -170, this.portal.z, 60]);
+    for (const [x, y, z, r] of L) {
+      const v = v_fark([x, y, z], a), l = v_boy(v); let q = Math.atan2(v[0], v[2]) - this.yon; q = Math.atan2(Math.sin(q), Math.cos(q));
+      const e = Math.asin(-v[1] / l) - this.egim, f = Math.hypot(q, e); if (!en || f < en.f) en = { y: q, e, f, ic: 0.05 + r / l, dis: 0.12 + r * 1.5 / l };
+    }
+    return en;
+  }
+
   kol() {
-    for (const e in EYLEM_S) if (this.o.kol_s[e].some(k => Kol.yeni(k))) this.eylem(e);
+    const cizim = !!this.run;                                 // rün çizerken yön tuşları ok olur
+    if (cizim) for (const [k, d] of [[15, 0], [13, 1], [14, 2], [12, 3]]) if (Kol.yeni(k)) this.run_ciz(d);
+    for (const e in EYLEM_S) if (this.o.kol_s[e].some(k => Kol.yeni(k) && !(cizim && k > 11 && k < 16))) this.eylem(e);
     if (this.run && !Kumanda.basili3("run")) this.run_birak();
   }
 
@@ -177,6 +195,7 @@ class Sahis {
     if (e === "duraklat") { this.o.durum = "duraklat"; document.exitPointerLock?.(); return; }
     if (this.can <= 0 || this.portal?.cik) return;
     if (e === "zipla") this.zipla(); else if (e === "siyril") this.siyril(); else if (e === "yumruk") this.yumruk(); else if (e === "tekme") this.tekme();
+    else if (e === "hedef") this.donus = 0.32;
     else if (e === "guc") this.guc(); else if (e === "run" && !this.run && !this.bitti) this.run_basla();
     else if (e === "egil" && this.yerde && Math.hypot(this.vx, this.vz) > 420 && this.kay <= 0) { this.kay = 0.55; const u = Math.hypot(this.vx, this.vz); this.kay_y = [this.vx / u, this.vz / u]; efekt_sesi("kac", this.o.ses); }
   }
@@ -203,7 +222,7 @@ class Sahis {
     const once = this.vy; this.coz(this, 26, 175); const z = this.coz(this, 26, 175);
     if (this.guvenli && this.engel.some(e => this.y > -e.h + 26 && (e.r ? Math.hypot(this.x - e.x, this.z - e.z) < e.r : Math.abs(this.x - e.x) < e.hx && Math.abs(this.z - e.z) < e.hz))) [this.x, this.z] = this.guvenli; else this.guvenli = [this.x, this.z];
     if (this.y >= z && this.vy >= 0) {
-      if (!this.yerde && once > 500) { this.inis = Math.min(1.6, once / 900); efekt_sesi("inis", this.o.ses * 0.7); this.toz(this.x, z, this.z, 6); }
+      if (!this.yerde && once > 500) { this.inis = Math.min(1.6, once / 900); efekt_sesi("inis", this.o.ses * 0.7); Kol.titre(Math.min(0.5, once / 3200), 0.09); this.toz(this.x, z, this.z, 6); }
       this.y = z; this.vy = 0; this.yerde = true; this.zip = 0; this.ucus = 1.6;
     } else if (this.y < z - 3) { if (this.yerde) this.zip = 1; this.yerde = false; }
     this.inis *= Math.exp(-dt * 9);
@@ -245,7 +264,7 @@ class Sahis {
       const y = (i - (n - 1) / 2) * 0.035, d = v_bir([D[0] - Math.cos(this.yon) * y, D[1] + rast.uniform(-0.004, 0.004), D[2] + Math.sin(this.yon) * y]), p = s ? v_top(a, [Math.cos(this.yon), -0.6, -Math.sin(this.yon)], s === 1 ? 90 : -90) : a;
       this.atis.push({ p: p.slice(), d, v: 3000, h: hs, r: 5, c: this.isik, t: 1.3 });
     }
-    efekt_sesi("atis", this.o.ses * 0.55);
+    efekt_sesi("atis", this.o.ses * 0.55); Kol.titre(0.1, 0.04);
   }
   /** F: yumruk zinciri; tam vaktinde basılırsa mermiyi geri çevirir */
   yumruk() {
@@ -253,7 +272,7 @@ class Sahis {
     const n = this.vur_n = this.vur_n % 3 + 1; this.vur_b = n === 3 ? 0.42 : 0.24; this.vur_t[n % 2] = 0; if (n === 3) this.vur_t = [0, 0];
     efekt_sesi("savur", this.o.ses); this.karsila = 0.2;
     this.isler.push({ t: 0.07, f: () => this.yakin(n === 3 ? 46 : 20, n === 3 ? 250 : 215, n === 3 ? 0.7 : 0.12) });
-    if (Math.random() < 0.3) Konus.nara(rast.choice(["ha", "hah", "hıh"]), Konus.kahraman(this.o.kostum), 0.5);
+    if (Math.random() < 0.3) Konus.nara(Konus.kahraman(this.o.kostum), 0.5);
   }
   tekme() {
     if (this.vur_b > 0 || this.run) return;
@@ -303,7 +322,7 @@ class Sahis {
     const c = r1(b.renk).map(v => v * 2);
     this.halka(b.x, b.z, 900, c, 0.7); this.patla(b.x, b.y - b.boy * 0.5, b.z, c, 60, 900); this.salla = 0.9; this.mermi.length = 0;
     this.yazi = [b.ofke > 1 ? "SON NEFES!" : "ÖFKELENDİ!", 1.4, b.renk];
-    efekt_sesi("ulti", this.o.ses); if (!Kayitli.cal(Konus.boss(Math.min(45, b.n)), "uzun", 0.9)) Konus.kukre(80);
+    efekt_sesi("ulti", this.o.ses); Konus.kukre(Konus.boss(b.n));
     const dx = this.x - b.x, dz = this.z - b.z, u = Math.hypot(dx, dz); if (u < 420) { this.vx = dx / u * 1500; this.vz = dz / u * 1500; this.vy = -420; this.yerde = false; }
   }
   boss_oldu(b) {
@@ -318,7 +337,7 @@ class Sahis {
   /** son darbeden sonra: boss düşer, son sözü, kapı açılır */
   son(dt) {
     const o = this.o, b = this.yatan, t0 = this.bitti; this.bitti += dt; const ge = t => t0 < t && this.bitti >= t;
-    if (ge(1.5)) { this.yazi = ["ZAFER!", 2.4, ALTIN, 1]; efekt_sesi("kazan", o.ses); if (b.B.veda) { this.soz = [b.B.ad, b.B.veda, b.renk, 0]; Konus.de(b.B.veda, Konus.boss(Math.min(45, b.n))); } }
+    if (ge(1.5)) { this.yazi = ["ZAFER!", 2.4, ALTIN, 1]; efekt_sesi("kazan", o.ses); if (b.B.veda) { this.soz = [b.B.ad, b.B.veda, b.renk, 0]; Konus.de(b.B.veda, Konus.boss(b.n)); } }
     if (ge(2.6)) this.portal = { z: -this.A.Z + 190, t: 0, cik: 0 };
     if (this.soz) { this.soz[3] += dt; if (this.soz[3] > 5.5 && !Konus.mesgul()) this.soz = null; }
     if (this.portal) {
@@ -329,7 +348,7 @@ class Sahis {
   oldu() {
     if (this.yok) return;
     this.oldu_t = (this.oldu_t || 0) + 0.016;
-    if (this.oldu_t === 0.016) { Konus.sus(); Konus.nara("aaaah", Konus.kahraman(this.o.kostum)); efekt_sesi("olum", this.o.ses); this.run = null; }
+    if (this.oldu_t === 0.016) { Konus.sus(); Konus.nara(Konus.kahraman(this.o.kostum), 0.8, "uzun"); efekt_sesi("olum", this.o.ses); this.run = null; }
     if (this.oldu_t > 0.95) { this.yok = true; document.exitPointerLock?.(); this.o.sahis_yenildi(); }
   }
 
@@ -342,7 +361,7 @@ class Sahis {
     const E = this.etki;
     if (etki === 0) E.yan = 2.2; else if (etki === 1) E.yavas = 1.2; else if (etki === 4) { E.yavas = 1.6; if (Math.random() < 0.25) E.don = 0.55; } else if (etki === 6) E.zehir = 3.2;
     else if ((etki === 3 || etki === 2) && k) { const u = Math.hypot(this.x - k.x, this.z - k.z) || 1; this.vx += (this.x - k.x) / u * 700; this.vz += (this.z - k.z) / u * 700; if (etki === 3) { this.vy = -380; this.yerde = false; } }
-    efekt_sesi("yara", this.o.ses); Konus.nara(rast.choice(["ah", "ıh", "of", "ay"]), Konus.kahraman(this.o.kostum)); Kol.titre(0.7, 0.2);
+    efekt_sesi("yara", this.o.ses); Konus.nara(Konus.kahraman(this.o.kostum)); Kol.titre(0.7, 0.2);
     return true;
   }
   etkiler(dt) {
@@ -710,9 +729,9 @@ class Sahis {
     if (this.run) this.run_hud();
     if (this.kombo > 4) yaz(`${this.kombo} ${T_("VURUŞ")}`, 905, 250, [255, 220, 120], 24, undefined, true);
     if (this.yazi) { const [m, s, c, b] = this.yazi; yaz(m, 500, b ? 200 : 168, c, b ? 84 : 26, undefined, b ? "baslik" : true); }
-    if (this.soz) o.konusma_kutusu(this.soz[0], this.soz[2], this.soz[1], 390);
+    if (this.soz) o.konusma_kutusu(this.soz[0], this.soz[2], T_(this.soz[1]), 390);
     if (this.portal && !this.portal.cik) { const q = S.ekrana(0, -330, this.portal.z); const p = Math.sin(t * 5) * 6; if (q && q[0] > 0 && q[0] < W) { yaz("KAPIDAN GEÇ", q[0], sinirla(q[1] + p, 90, 480), ALTIN, 22, undefined, true); } else yaz("Kapı arkanda: dön ve ilerle", 500, 250, ALTIN, 22, undefined, true); }
-    else if (t < 14 && !this.bitti) { const A_ = e => Kumanda.ad3(e); const m = t < 7 ? `${A_("ileri")}${A_("sol")}${A_("geri")}${A_("sag")}: ${T_("yürü")}  ·  ${A_("zipla")}: ${T_("zıpla")}  ·  ${A_("siyril")}: ${T_("sıyrıl")}  ·  ${A_("egil")}: ${T_("eğil")}  ·  ${A_("yumruk")}/${A_("tekme")}: ${T_("yumruk/tekme")}` : `${A_("run")}: ${T_("basılı tut, okları fareyle çiz, bırak: büyü atılır")}`; panel([170, 486, 660, 28], [8, 6, 18], 170); yaz(m, 500, 500, [235, 235, 250], 14, undefined, undefined, 640); }
+    else if (t < 14 && !this.bitti) { const A_ = e => Kumanda.ad3(e); const m = t < 7 ? `${Kol.aktif && this.o.kol_s.ileri[0] === 22 ? T_("Sol çubuk") : A_("ileri") + A_("sol") + A_("geri") + A_("sag")}: ${T_("yürü")}  ·  ${A_("zipla")}: ${T_("zıpla")}  ·  ${A_("siyril")}: ${T_("sıyrıl")}  ·  ${A_("egil")}: ${T_("eğil")}  ·  ${A_("yumruk")}/${A_("tekme")}: ${T_("yumruk/tekme")}` : `${A_("run")}: ${T_(Kol.aktif ? "basılı tut, okları sağ çubukla ya da yön tuşlarıyla çiz, bırak: büyü atılır" : "basılı tut, okları fareyle çiz, bırak: büyü atılır")}  ·  ${A_("hedef")}: ${T_("Bossa dön")}`; panel([170, 486, 660, 28], [8, 6, 18], 170); yaz(m, 500, 500, [235, 235, 250], 14, undefined, undefined, 640); }
     if (!window.TEST && !Kol.aktif && !this.kilitsiz && document.pointerLockElement !== tuval && !this.bitti) { panel([300, 340, 400, 40], [8, 6, 18], 220, ALTIN); yaz("Fareyi yakalamak için tıkla", 500, 360, ALTIN, 18, undefined, true); }
     if (this.portal?.cik) panel([0, 0, W, H], [255, 250, 235], Math.min(255, this.portal.cik * 255), undefined, 0);
     if (this.oldu_t) panel([0, 0, W, H], [30, 0, 0], Math.min(230, this.oldu_t * 240), undefined, 0);
@@ -869,7 +888,7 @@ Object.assign(Menuler.prototype, {
   hikaye_onar() {
     const h = this.hikaye, s = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d;
     this.hikaye = { acik: h.acik === true, gorus: s(h.gorus, 0, 1, 0), zorluk: s(h.zorluk, 0, 2, 1), bolum: s(h.bolum, 1, 30, 1), cadi: s(h.cadi, 0, 3, 0) };
-    if (!(this.dil in DILLER)) this.dil = "tr"; this.hassas = sinirla(this.hassas, 20, 300); this.harita = this.harita || 0;
+    if (!(this.dil in DILLER)) this.dil = "tr"; this.hassas = sinirla(this.hassas, 20, 300); this.kol_hiz = sinirla(Number(this.kol_hiz) || 100, 30, 250); this.kol_yardim = !!this.kol_yardim; this.kol_ters = !!this.kol_ters; this.harita = this.harita || 0;
   },
   hikayede() { return this.hikaye.acik && (this.mod === "hikaye" || this.mod === "kayra"); },
   sahis_mi() { return this.hikayede() && this.hikaye.gorus === 1; },

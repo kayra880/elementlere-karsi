@@ -49,6 +49,7 @@ const EYLEM_S = {
   yumruk: ["Yumruk / karşıla", 0, [102], [2]],
   tekme: ["Tekme", 0, [101], [3]],
   guc: ["Karakter gücü", 0, [114], [5]],
+  hedef: ["Bossa dön", 0, [113], [11]],
   duraklat: ["Duraklat", 0, [112], [9]],
 };
 const varsayilan3 = i => Object.fromEntries(Object.keys(EYLEM_S).map(e => [e, EYLEM_S[e][i].slice()]));
@@ -105,7 +106,7 @@ const Kumanda = {
 
 /** oyun kolu: her karede okunur, basılan düğmeler oyunun olaylarına çevrilir */
 const Kol = {
-  aktif: false, var_: false, ps: false, once: new Uint8Array(24), simdi: new Uint8Array(24), sag: [0, 0], nis: null, tekrar: 0, ses_t: 0, no: 0,
+  aktif: false, var_: false, ps: false, once: new Uint8Array(24), simdi: new Uint8Array(24), sag: [0, 0], nis: null, dolu_t: 0, t_bit: 0, t_guc: 0, tekrar: 0, ses_t: 0, no: 0,
   dugme_adi(k) { return KOL_AD.cubuk[k] ?? (this.ps ? KOL_AD.ps : KOL_AD.xbox)[k] ?? "Düğme " + k; },
   basili(e) { return this.aktif && oyun.kol_ata[e].some(k => this.simdi[k]); },
   oku(dt) {
@@ -114,7 +115,10 @@ const Kol = {
     this.var_ = P.length > 0;
     [this.once, this.simdi] = [this.simdi, this.once];
     this.simdi.fill(0);
-    if (!this.var_) { this.aktif = false; return; }
+    if (!this.var_) {                                       // kol çıktı ya da pili bitti: savaş kendiliğinden durur
+      if (this.aktif && ["sahis", "oyun"].includes(oyun.durum)) olaylar.push({ type: OLAY.KEYDOWN, key: TUS.ESCAPE, kol: true });
+      this.aktif = false; return;
+    }
     const p = P.find(q => q.index === this.no && q.buttons.some(b => b.pressed)) || P.find(q => q.buttons.some(b => b.pressed)) || P.find(q => q.index === this.no) || P[0];
     this.no = p.index; this.p = p;
     this.ps = /054c|dualshock|dualsense|playstation/i.test(p.id) || p.id === "Wireless Controller";
@@ -124,9 +128,16 @@ const Kol = {
     this.simdi[20] = lx < -es; this.simdi[21] = lx > es; this.simdi[22] = ly < -0.55; this.simdi[23] = ly > 0.55;
     this.sag = Math.hypot(rx, ry) > 0.28 ? [rx, ry] : [0, 0];
     if (this.sag[0] || this.sag[1] || this.simdi.some(v => v)) { if (!this.aktif) ses_ac(); this.aktif = true; }
-    if (this.aktif) this.olaylar(dt);
+    if (this.aktif) { const s3 = oyun.durum === "sahis"; this.olaylar(dt); if (!s3) this.once.set(this.simdi); }   // menüde sayılan basış savaşta bir daha sayılmaz
   },
   yeni(k) { return this.simdi[k] && !this.once[k]; },
+  /** 1. şahıs bakışı: yuvarlak ölü bölge, ince ayar için eğri; çubuk sonuna dayanınca dönüş hızlanır */
+  bakis3(dt) {
+    const [, , x = 0, y = 0] = this.p?.axes || [], u = Math.min(1, Math.hypot(x, y)), e = 0.13;
+    if (u < e) { this.dolu_t = 0; return [0, 0, 0]; }
+    this.dolu_t = u > 0.94 ? Math.min(1, this.dolu_t + dt * 2.6) : 0;
+    const g = ((u - e) / (1 - e)) ** 1.7 * (1 + this.dolu_t * 0.5), h = Math.hypot(x, y); return [x / h * g, y / h * g, u];
+  },
   olaylar(dt) {
     const o = oyun, d = o.durum, tus = k => olaylar.push({ type: OLAY.KEYDOWN, key: k, kol: true });
     if (o.atanan) {
@@ -184,7 +195,8 @@ const Kol = {
     return this.nis = Math.hypot(n[0] - h[0], n[1] - h[1]) > 900 ? h : [n[0] + (h[0] - n[0]) * 0.35, n[1] + (h[1] - n[1]) * 0.35];
   },
   titre(guc, sure) {
-    if (!this.aktif || !oyun.titresim) return;
+    const z = performance.now(); if (!this.aktif || !oyun.titresim || z < this.t_bit && guc < this.t_guc) return;   // hafif titreşim güçlüyü kesmez
+    this.t_bit = z + sure * 1000; this.t_guc = guc;
     this.p?.vibrationActuator?.playEffect?.("dual-rumble", { duration: sure * 1000, strongMagnitude: guc, weakMagnitude: Math.min(1, guc * 1.2) })?.catch?.(() => {});
   },
 };

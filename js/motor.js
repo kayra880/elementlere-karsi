@@ -866,6 +866,7 @@ const _yazi_tuval = document.createElement("canvas"), _yazi_x = _yazi_tuval.getC
 const _fontlar = {}, _olcu = new Map();
 let _yazilar = new Map();
 
+const SAGDAN = /[\u0590-\u08ff\ufb1d-\ufefc]/;                     // Arapça, Farsça
 class YaziTipi {
   constructor(boy, kalin) {
     const [k, aile] = _AILE[kalin];
@@ -891,6 +892,7 @@ class YaziTipi {
     x.font = this.css;
     x.textBaseline = "alphabetic";
     x.fillStyle = _css(rk);
+    x.textAlign = "left"; x.direction = SAGDAN.test(metin) ? "rtl" : "ltr";
     x.fillText(metin, 1, this.ust);
   }
   render(metin, _y, rk) {
@@ -900,6 +902,20 @@ class YaziTipi {
   }
 }
 const font = (boy, kalin = false) => _fontlar[boy + "," + kalin] ??= new YaziTipi(boy, kalin);
+/** metni satırlara böler: boşluklardan, Çince ve Japoncada harf aralarından (noktalama satır başına düşmez) */
+const _PARCA = /[\u2e80-\u9fff\uff00-\uffef][、。，！？：；）」』…ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ?!.,]*|[^\s\u2e80-\u9fff\uff00-\uffef]+\s*|\s+/g, _bolunen = new Map();
+function satira_bol(m, boy, en) {
+  const k = boy + "," + en + "," + m; let L = _bolunen.get(k); if (L) return L;
+  L = []; let s = "";
+  for (const p of m.match(_PARCA) || [""]) { if (s && font(boy).size((s + p).trimEnd())[0] > en) { L.push(s); s = ""; } s += p; }
+  L.push(s); if (_bolunen.size > 300) _bolunen.clear(); _bolunen.set(k, L); return L;
+}
+/** boylar: [yazı boyu, en çok satır]; sığan ilk boy seçilir */
+function metin_sigdir(m, en, boylar) { let L, b, n; for ([b, n] of boylar) { L = satira_bol(m, b, en); if (L.length <= n) break; } return [L, b]; }
+/** önceden çevrilmiş metni yeniden çevirmeden yazar */
+function yaz_ham(...a) { Dil.ham = true; try { return yaz(...a); } finally { Dil.ham = false; } }
+/** satırların ilk n harfi */
+const ilk_harfler = (L, n) => L.map(s => { const p = s.slice(0, Math.max(0, n)).trimEnd(); n -= s.length; return p; });
 const yaziTipi = (boy, kalin) => new YaziTipi(boy, kalin);
 const _YOL = { baslik: "baslik", false: false, true: true };
 

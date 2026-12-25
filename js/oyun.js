@@ -7,6 +7,7 @@ const GUC_CARPANI = 1.3;  // karakter gücü hasarı
 const BEYAZ = [255, 255, 255], SIYAH = [0, 0, 0], ALTIN = [255, 208, 84];
 const GRI = [196, 196, 214];
 
+const KUTU_BOY = [[20, 2], [18, 3], [16, 3], [14, 3]];           // konuşma kutusunun yazı boyları
 function renk(h) {
   return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
 }
@@ -4045,7 +4046,7 @@ class Oyun {
     this.thor_geldi = false; this.kostum = 0; this.ses = 60; this.tam = false; this.zorluk = 1; this.tanri = 0;
     this.muzik = 40; this.kontrol = "wasd"; this.sarsinti = true; this.sayilar_acik = true; this.sahneler = true;
     this.hitbox = false; this.konusma = 80; this.titresim = true; this.atanan = null;
-    this.tuslar_ata = varsayilan(2); this.kol_ata = varsayilan(3); this.tuslar_s = varsayilan3(2); this.kol_s = varsayilan3(3); this.hassas = 100;
+    this.tuslar_ata = varsayilan(2); this.kol_ata = varsayilan(3); this.tuslar_s = varsayilan3(2); this.kol_s = varsayilan3(3); this.hassas = 100; this.kol_hiz = 100; this.kol_yardim = true; this.kol_ters = false;
     this.hikaye = {acik: false, gorus: 0, zorluk: 1, bolum: 1, cadi: 0}; this.dil = "tr"; this.s3 = null; this.sahne3 = null;
     this.grafik = /Intel|UHD|Iris|Vega|Radeon\(TM\) Graphics|SwiftShader|Basic Render/i.test(M.kart) ? 1 : 2;  // tümleşik ekran kartı: Orta
     this.parilti = true; this.huzme = true; this.yansitma = true; this.bukulme = true;
@@ -4284,7 +4285,7 @@ class Oyun {
     this.kizar = 0.16;
     this.d.patla(this.x, this.y, [255, 60, 60], 12, 300, 6, 900);
     efekt_sesi("yara", this.ses);
-    Konus.nara(rast.choice(["ah", "ıh", "of", "ay"]), Konus.kahraman(this.kostum));
+    Konus.nara(Konus.kahraman(this.kostum));
     Kol.titre(0.6, 0.18);
   }
 
@@ -4806,7 +4807,7 @@ class Oyun {
     }
     this.vurus_b = 0.14;
     efekt_sesi("savur", this.ses);
-    if (Math.random() < 0.35) Konus.nara(rast.choice(["ha", "hah", "hıh"]), Konus.kahraman(this.kostum), 0.5);
+    if (Math.random() < 0.35) Konus.nara(Konus.kahraman(this.kostum), 0.5);
   }
 
   kombo_yap(k) {
@@ -4819,7 +4820,7 @@ class Oyun {
     this.say("kombo");
     this.vurus_b = 0.24;
     efekt_sesi("kombo", this.ses);
-    Konus.nara(rast.choice(["haaah", "yaaah", "heeey"]), Konus.kahraman(this.kostum));
+    Konus.nara(Konus.kahraman(this.kostum), 0.7, "uzun");
     ozellik(this, "k_" + k[5])();
   }
 
@@ -5400,8 +5401,6 @@ class Oyun {
       if (!b.ofke && b.can < b.maks * 0.5) {  // ikinci aşama
         this.odak = [0.75, b.x, b.y, 1.4];
         Konus.de(rast.choice(LAF_OFKE), Konus.boss(b.n), 1);
-        Konus.kukre(Konus.boss(b.n).f0, 0.9);
-    Kayitli.cal(Konus.boss(b.n), "uzun", 0.9, 0);
         Kol.titre(0.7, 0.5);
         b.ofke = true; this.agir = 0.75; this.yazi = ["ÖFKELENDİ!", b.renk, 1.4];
         this.d.halka(b.x, b.y, b.renk, 420, 0.7, 22);
@@ -5558,7 +5557,7 @@ class Oyun {
 
   yenildi() {
     Konus.sus();
-    Konus.nara("aaaah", Konus.kahraman(this.kostum));
+    Konus.nara(Konus.kahraman(this.kostum), 0.8, "uzun");
     this.say("olum");
     efekt_sesi("olum", this.ses);
     if (this.mod === "kayra") {
@@ -5937,17 +5936,17 @@ class Oyun {
     if (dolu(this.yol)) {
       q = this.yatan.at(-1);
       if (q.soz && q.yerde && q.t < 9) {
-        let m = q.soz.slice(0, Math.trunc((q.t - 1) * 30));
+        let m = Dil.kes(q.soz, (q.t - 1) * 30);
         if (m && !q.dedi) {
           q.dedi = true;
           Konus.de(q.soz, Konus.boss(q.n));
         }
         if (m) {
-          let en = Math.min(660, font(17).size(q.soz)[0] + 34);
-          x = sinirla(q.x, en / 2 + 10, W - en / 2);
-          panel([x - en / 2, ZEMIN - 178, en, 42], [8, 6, 18], 225, q.renk, 14);
+          const [L, b] = metin_sigdir(T_(q.soz), 626, [[17, 1], [17, 2], [15, 3]]), boy = 20 + L.length * 22, en = Math.max(...L.map(s => font(b).size(s.trimEnd())[0])) + 34, ust = ZEMIN - 136 - boy;
+          x = sinirla(q.x, en / 2 + 10, W - en / 2 - 10);
+          panel([x - en / 2, ust, en, boy], [8, 6, 18], 225, q.renk, 14);
           Ciz.polygon(ekran, q.renk, [[x - 9, ZEMIN - 137], [x + 9, ZEMIN - 137], [x, ZEMIN - 124]]);
-          yaz(m, x, ZEMIN - 157, BEYAZ, 17, undefined, undefined, en - 24);
+          ilk_harfler(L, m.length).forEach((s, i) => { if (s) yaz_ham(s, x, ust + 21 + i * 22, BEYAZ, b); });
         }
       }
     }
@@ -6100,7 +6099,6 @@ class Oyun {
       this.dusman_satir = [...b.tur < 4 ? [rast.choice(DIYALOG)] : [], ...b.soz];
     }
     efekt_sesi("gelis", this.ses);
-    Kayitli.cal(Konus.kahraman(this.kostum), "kisa", 0.8, 0);
   }
 
   giris_sonraki() {
@@ -6113,7 +6111,6 @@ class Oyun {
       if (this.asama === 1) {
         this.satirlar = this.dusman_satir.slice();
         efekt_sesi("gelis", this.ses);
-        Kayitli.cal(Konus.boss(this.boslar[0].n), "kisa", 0.8);
       } else if (this.asama === 2) {
         efekt_sesi("patla", this.ses);
         Kayitli.cal(Konus.kahraman(this.kostum), "uzun", 0.85, 1);
@@ -6165,21 +6162,13 @@ class Oyun {
     this.serit_ciz(1);
   }
 
-  konusma_kutusu(ad, rk, metin, y = 412) {
+  /** metin: şu ana kadar yazılan bölüm, tam: cümlenin bütünü (satırlar ona göre bölünür) */
+  konusma_kutusu(ad, rk, metin, y = 412, tam = metin) {
     panel([110, y, 780, 112], [8, 6, 18], 230, rk, 14, 3);
-    yaz(ad, 134, y + 12, rk, 19, false, true);
-    let kelimeler = metin.split(" "), satirlar = [], s = "";
-    for (const k of kelimeler) {
-      if (font(20).size(s + k)[0] > 730 && dolu(s)) {
-        satirlar.push(s);
-        s = "";
-      }
-      s += k + " ";
-    }
-    satirlar.push(s);
-    for (const [i, st] of sirali(satirlar.slice(0, 2))) {
-      yaz(st, 134, y + 46 + i * 27, BEYAZ, 20, false);
-    }
+    const ters = SAGDAN.test(tam), sag = (s, b, k) => ters ? 866 - font(b, k).size(s)[0] : 134;
+    yaz(ad, sag(T_(ad), 19, true), y + 12, rk, 19, false, true);
+    const [L, b] = metin_sigdir(tam, 730, KUTU_BOY), cok = L.length > 2;
+    ilk_harfler(L, metin.length).forEach((s, i) => { if (s) yaz_ham(s, sag(s, b), y + (cok ? 39 : 46) + i * (cok ? 23 : 27), BEYAZ, b, false, false, 734); });
   }
 
   giris_ciz() {
@@ -6221,7 +6210,7 @@ class Oyun {
       yaz(`Seviye ${this.sv()}`, kx, 272, GRI, 17);
       this.serit_ciz(yumusak);
       if (t > 0.7) {
-        this.konusma_kutusu(k[0], hc, Dil.kes(this.satirlar[0], this.harf));
+        this.konusma_kutusu(k[0], hc, Dil.kes(this.satirlar[0], this.harf), 412, T_(this.satirlar[0]));
       }
     } else if (this.asama === 1) {  // düşman element fırtınasıyla gelir
       let in_ = Math.min(1, t / 0.8);
@@ -6281,7 +6270,7 @@ class Oyun {
         if (metin.startsWith("Sen: ")) {
           ad = k[0]; rk = hc; metin = metin.slice(5);
         }
-        this.konusma_kutusu(ad, rk, Dil.kes(metin, this.harf));
+        this.konusma_kutusu(ad, rk, Dil.kes(metin, this.harf), 412, T_(metin));
       }
     } else {
       M.sahne_basla(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, [8, 5, 18]);
@@ -6348,7 +6337,7 @@ class Oyun {
         this.thor_n = this.satirlar.length;
         Konus.de(this.satirlar[0], Konus.boss(30));
       }
-      this.konusma_kutusu("THOR", [120, 190, 255], Dil.kes(this.satirlar[0], this.harf), 456);
+      this.konusma_kutusu("THOR", [120, 190, 255], Dil.kes(this.satirlar[0], this.harf), 456, T_(this.satirlar[0]));
       yaz(Kol.aktif ? Kol.dugme_adi(0) + ": ilerle" : "Z / ENTER / TIK", 800, 584, [255, 230, 80], 14);
     }
   }
@@ -6729,7 +6718,7 @@ class Oyun {
   }
 }
 sinif_verisi(Oyun, {
-  ALAN: ["hikaye", "dil", "tuslar_s", "kol_s", "hassas", "ilerleme", "xp", "stat", "yasak", "kusam", "thor_geldi", "kostum", "ses", "tam", "zorluk", "tanri", "muzik", "kontrol", "sarsinti", "sayilar_acik", "sahneler", "hitbox", "grafik", "parilti", "huzme", "yansitma", "bukulme", "fps", "pencere_boy", "konusma", "titresim", "tuslar_ata", "kol_ata"],
+  ALAN: ["hikaye", "dil", "tuslar_s", "kol_s", "hassas", "kol_hiz", "kol_yardim", "kol_ters", "ilerleme", "xp", "stat", "yasak", "kusam", "thor_geldi", "kostum", "ses", "tam", "zorluk", "tanri", "muzik", "kontrol", "sarsinti", "sayilar_acik", "sahneler", "hitbox", "grafik", "parilti", "huzme", "yansitma", "bukulme", "fps", "pencere_boy", "konusma", "titresim", "tuslar_ata", "kol_ata"],
   son_dx: 0,
   kizar: 0,
   siyril: 0,
@@ -6908,7 +6897,7 @@ class Menuler extends Oyun {
       yaz(metin, r.centerx, r.centery - (alt ? 9 : 0), aktif ? BEYAZ : GRI, boy, true, true, r.w - 14);
     }
     if (alt) {
-      yaz(alt, r.centerx, r.centery + 14, [235, 225, 255], 13, undefined, undefined, r.w - 14);
+      yaz(alt, r.centerx, r.centery + (h < 44 ? 9 : 14), [235, 225, 255], h < 44 ? 11 : 13, undefined, undefined, r.w - 14);
     }
     if (aktif) {
       this.dugmeler.push([new Rect(x, y, g, h), is_]);
@@ -7540,7 +7529,12 @@ class Menuler extends Oyun {
     this.buton("Geri", 60, 550, 150, 38, this.geri.bind(this));
     this.buton("Varsayılana dön", 226, 550, 210, 38, (() => { this[TA] = bs ? varsayilan3(2) : varsayilan(2); this[KA] = bs ? varsayilan3(3) : varsayilan(3); this.sakla(); efekt_sesi("al", this.ses); }), [170, 30, 50], 16);
     this.buton(this.titresim ? "Kol titreşimi: Açık" : "Kol titreşimi: Kapalı", 452, 550, 210, 38, (() => { this.degistir("titresim"); Kol.titre(0.7, 0.3); }), this.titresim ? [30, 120, 75] : [110, 45, 60], 16);
-    yaz("Aynı tuşu seçersen yer değiştirirler.", 820, 569, GRI, 14, undefined, undefined, 290);
+    if (bs) {                                                 // 1. şahıs: kolun kendi ayarları
+      const hz = v => () => { this.kol_hiz = sinirla(this.kol_hiz + v, 30, 250); this.sakla(); }, ac = v => v ? "Açık" : "Kapalı", rk = v => v ? [30, 120, 75] : [110, 45, 60];
+      this.buton("−", 676, 550, 30, 38, hz(-10), undefined, 20); yaz(`%${this.kol_hiz}`, 734, 561, ALTIN, 15, undefined, true); yaz("Kol bakış hızı", 734, 579, GRI, 11, undefined, undefined, 54); this.buton("+", 762, 550, 30, 38, hz(10), undefined, 20);
+      this.buton("Nişan yardımı", 800, 550, 88, 38, () => { this.kol_yardim = !this.kol_yardim; this.sakla(); efekt_sesi("tik", this.ses); }, rk(this.kol_yardim), 13, true, ac(this.kol_yardim));
+      this.buton("Dikey ters", 894, 550, 84, 38, () => { this.kol_ters = !this.kol_ters; this.sakla(); efekt_sesi("tik", this.ses); }, rk(this.kol_ters), 13, true, ac(this.kol_ters));
+    } else yaz("Aynı tuşu seçersen yer değiştirirler.", 820, 569, GRI, 14, undefined, undefined, 290);
   }
 
   /** seçilen kutu için basılan ilk tuş */
@@ -7928,7 +7922,7 @@ class Menuler extends Oyun {
       ciz_orta(boss_sprite(this.bolum - 1, 250, 0), 700, 270);
       ad = b.ad; rk = b.renk;
     }
-    this.konusma_kutusu(ad, rk, Dil.kes(m, this.harf), 420);
+    this.konusma_kutusu(ad, rk, Dil.kes(m, this.harf), 420, T_(m));
     yaz(Kol.aktif ? Kol.dugme_adi(0) + ": ilerle" : "Z / ENTER / TIK", 820, 554, BEYAZ, 14);
   }
 

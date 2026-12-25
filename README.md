@@ -19,6 +19,7 @@ Güncel Chrome, Edge ya da Firefox ve WebGL2 destekleyen bir ekran kartı gereki
 ## Neler var
 
 - **İki bakış açısı:** 3. şahısta platformlar, kombolar ve taklalar; 1. şahısta serbest dolaşılan 3D arenalar, kendi ellerin ve rün büyüleri. Bakış açısı ve zorluk hikâyenin başında seçilir, hikâye bitene kadar değişmez.
+- **Katı zeminler (3. şahıs):** havadaki zeminlerin içinden kimse geçemez; yanından zıplayıp üstüne çıkarsın. İri bir boss altından geçerken zemini yukarı iter, üstündeysen seni de kaldırır.
 - **Rün büyüleri (1. şahıs):** sağ tıkı basılı tut, fareyle okları çiz, bırak. Hatasız çizersen büyü daha güçlü çıkar.
 - **16 arena:** Volkan, Ada, Kanyon, Orman, Buzul, Fırtına Tepesi, Müze, Kütüphane, Opera Sahnesi, Eski Gar, Şato Salonu, Dökümhane, Büyük Sera, Gece Limanı, Uzay İstasyonu, Gece Pazarı
 - 6 element, 30 bölüm, 15 tanrı ve son savaş
@@ -40,7 +41,7 @@ Hepsi oyunda **Kontroller > Tuş atama ve oyun kolu** ekranından değiştirileb
 | --- | --- | --- |
 | yürü | A / D ya da ok tuşları | sol çubuk |
 | zıpla; havada ve duvarda ters takla | Boşluk ya da W | A |
-| platformdan in | S | sol çubuk aşağı |
+| havadayken hızlı düş | S | sol çubuk aşağı |
 | eğil; koşarken kay | Ctrl ya da C | LT |
 | sıyrıl; eğilirken yuvarlan | Shift | B |
 | yumruk / tekme, sırayla basınca kombo | F / E | X / Y |

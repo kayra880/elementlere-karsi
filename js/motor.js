@@ -78,7 +78,7 @@ const _doku_izle = new FinalizationRegistry(t => _doku_cop.push(t));
 
 class Doku {
   /** kaynak: Yuzey, {veri, en, boy} (çarpılmış RGBA) ya da null (boş hedef) */
-  constructor(kaynak, mip = true, en = 0, boy = 0, hdr = false) {
+  constructor(kaynak, mip = true, en = 0, boy = 0, hdr = false, ince = false) {
     ekran.bosalt();
     this.no = gl.createTexture();
     this.maskeler = {};
@@ -96,7 +96,8 @@ class Doku {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, this.en, this.boy, 0, gl.RGBA, gl.UNSIGNED_BYTE, kaynak.veri);
     } else {
       this.en = en; this.boy = boy; mip = false;
-      if (hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, en, boy, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      if (ince) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R11F_G11F_B10F, en, boy, 0, gl.RGB, gl.HALF_FLOAT, null);
+      else if (hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, en, boy, 0, gl.RGBA, gl.HALF_FLOAT, null);
       else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, en, boy, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     }
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
@@ -424,7 +425,7 @@ class Motor {
     this.bloom = this.huzme = this.yansima = this.bukul = true;
     this.vp = [0, 0, 1000, 600]; this.vk = 1; this.t = 0; this.sahnede = false;
     this.arenalar = {}; this.kart = "";
-    this.oran = 1; this.uyarla = true; this.cizildi = false; this.sure_ = []; this.son_ = 0;
+    this.oran = 1; this.uyarla = true; this.cizildi = false; this.sure_ = []; this.son_ = 0; this.kilit = false; this.ilk_sure = 0;
     this.sinir = [0, 0];                                    // görüntünün en büyük boyu (0: pencereyi doldur)
     this.fbolar = []; this.dokular = []; this.rb = null;
     this._L = new Float32Array(64); this._LR = new Float32Array(48); this._plat = new Float32Array(32);
@@ -435,7 +436,8 @@ class Motor {
     tuval = document.getElementById("oyun");
     gl = tuval.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
     if (!gl) throw new Error("WebGL2 açılamadı");
-    if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) throw new Error("HDR çizim hedefi desteklenmiyor");
+    this.ince = !!gl.getExtension("EXT_color_buffer_float");
+    if (!this.ince && !gl.getExtension("EXT_color_buffer_half_float")) throw new Error("HDR çizim hedefi desteklenmiyor");
     this.ayar = { ...KALITE[2][1] };
     const kb = gl.getExtension("WEBGL_debug_renderer_info");
     const kart = String(kb ? gl.getParameter(kb.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
@@ -443,7 +445,7 @@ class Motor {
     this.kart = m ? m[1] : kart;
     const ek = this.derleyici = gl.getExtension("KHR_parallel_shader_compile");
     const P = { p_sekil: [VS_SEKIL, FS_SEKIL], p_sprite: [VS_SEKIL, FS_SPRITE], p_kopya: [VS_TAM, FS_KOPYA], p_parlak: [VS_TAM, FS_PARLAK],
-      p_buyut: [VS_TAM, FS_BUYUT], p_huzme: [VS_TAM, FS_HUZME], p_son: [VS_TAM, FS_SON] };
+      p_buyut: [VS_TAM, FS_BUYUT], p_huzme: [VS_TAM, FS_HUZME], p_son: [VS_TAM, FS_SON], p_doku: [VS_TAM, FS_DOKU] };
     for (const k in P) this[k] = new Program(P[k][0], P[k][1], k.slice(2));
     this.arkalar = {};
     this.istenen = new Set();                               // derlenmeyi bekleyen arenalar
@@ -524,7 +526,7 @@ class Motor {
     const [en, boy] = this.sabit_boy || this.tuval_boyu();
     const k = Math.max(0.2, Math.min(en / W, boy / H)), vw = Math.trunc(W * k), vh = Math.trunc(H * k), A = this.ayar;
     const taban = [en, boy, A.olcek, A.arka, A.msaa].join();
-    if (this.boy_ && taban !== this.boy_taban) { this.oran = 1; this.sure_.length = 0; }   // yeni pencere ya da kalite: tam çözünürlükten başla
+    if (this.boy_ && taban !== this.boy_taban) { this.oran = 1; this.kilit = false; this.sure_.length = 0; }   // yeni pencere ya da kalite: tam çözünürlükten başla
     if (this.boy_ === taban + this.oran) return;
     ekran.bosalt();
     this.fbolar.forEach(f => gl.deleteFramebuffer(f));
@@ -535,7 +537,7 @@ class Motor {
     const s = A.olcek * this.oran, a = A.arka * this.oran;
     this.sw = Math.max(64, Math.trunc(vw * s)); this.sh = Math.max(64, Math.trunc(vh * s));
     this.aw = Math.max(32, Math.trunc(vw * a)); this.ah = Math.max(32, Math.trunc(vh * a));
-    const hedef = (w, h) => { const d = new Doku(null, false, w, h, true); this.dokular.push(d); const f = this._fbo(d); this.fbolar.push(f); return [d, f, w, h]; };
+    const hedef = (w, h, ince = false) => { const d = new Doku(null, false, w, h, true, ince && this.ince); this.dokular.push(d); const f = this._fbo(d); this.fbolar.push(f); return [d, f, w, h]; };
     this.dokular = []; this.fbolar = [];
     [this.d_sahne, this.f_sahne] = hedef(this.sw, this.sh);
     [this.d_arka, this.f_arka] = hedef(this.aw, this.ah);
@@ -558,9 +560,9 @@ class Motor {
     let w = this.sw, h = this.sh;
     for (let i = 0; i < 6; i++) {
       w = Math.max(4, w >> 1); h = Math.max(4, h >> 1);
-      this.seviye.push(hedef(w, h));
+      this.seviye.push(hedef(w, h, true));
     }
-    this.huz = hedef(this.sw >> 2, this.sh >> 2);
+    this.huz = hedef(this.sw >> 2, this.sh >> 2, true);
     this.ui();
   }
 
@@ -570,7 +572,12 @@ class Motor {
     if (this.uyarla && this.cizildi && simdi - this.son_ < 60) {   // tek seferlik takılmalar sayılmaz
       this.sure_.push(simdi - this.son_);
       if (this.sure_.length >= 90) {                        // 1,5 sn boyunca kasıyorsa çizim çözünürlüğünü düşür
-        if (toplam(this.sure_) / this.sure_.length > 18.5 && this.oran > 0.62) this.oran = yuvarla(this.oran - 0.1, 2);
+        const orta = this.sure_.slice().sort((a, b) => a - b).slice(0, 80).reduce((a, b) => a + b, 0) / 80;   // en yavaş 10 kare sayılmaz
+        if (orta > 18.5 && !this.kilit) {
+          if (this.oran === 1) this.ilk_sure = orta;
+          if (this.oran > 0.62) this.oran = yuvarla(this.oran - 0.1, 2);
+          else if (orta > this.ilk_sure * 0.93) { this.oran = 1; this.kilit = true; }   // çözünürlük çare değil: keskin kalsın
+        }
         this.sure_.length = 0;
       }
     }
@@ -934,36 +941,67 @@ function _alfa_olcekle(a, w, h, W2, H2, adim = 1, kay = 0) {
   return c;
 }
 
-let _buyuk = null, _orta = null;                            // yeniden kullanılan çizim yüzeyleri
+let _buyuk = null, _kucuk = null;                           // yeniden kullanılan çizim yüzeyleri
+const _kumaslar = {};
 
-/** vektör çizimi büyük boyda çizer, kumaş/deri dokusu ve ince dış çizgi ekler */
-function sprite_doku(cizici, poz, res) {
-  const ss = res <= 460 ? 2 : res <= 860 ? 1.5 : 1.25, n = Math.trunc(res * ss);
-  _buyuk ??= new Yuzey([n, n]); _orta ??= new Yuzey([res, res]);
-  _buyuk.c.width = _buyuk.c.height = n; _orta.c.width = _orta.c.height = res;
-  cizici(new Tuval(_buyuk, n / TH), poz);
-  _orta.x.imageSmoothingQuality = "high";
-  _orta.x.drawImage(_buyuk.c, 0, 0, res, res);
-  const g = _orta.pikseller().data, d = _gurultu_ham(res, res, Math.max(6, Math.floor(res / 26)), 77, 3);
-  const c = new Uint8Array(res * res * 4), k = Math.max(1, Math.round(res / 260));
-  const yan = [[k, 0], [-k, 0], [0, k], [0, -k], [k, k], [-k, -k], [k, -k], [-k, k]];
-  for (let y = 0, i = 0; y < res; y++) {
-    for (let x = 0; x < res; x++, i += 4) {
-      const a = g[i + 3] / 255;
-      let o = 0;
-      if (a < 0.995) {                                      // ince koyu dış çizgi
-        for (const [dx, dy] of yan) {
-          const u = x + dx, v = y + dy;
-          if (u >= 0 && v >= 0 && u < res && v < res && g[(v * res + u) * 4 + 3] > 110) { o = 0.98 * (1 - a); break; }
-        }
-      }
-      if (a === 0 && o === 0) continue;
-      const t = Math.min(255, d[i >> 2] + 168) / 255 * a;
-      c[i] = g[i] * t + 16 * o; c[i + 1] = g[i + 1] * t + 10 * o; c[i + 2] = g[i + 2] * t + 22 * o; c[i + 3] = (a + o) * 255;
+/** kumaş dokusunun gürültüsü (her boy için bir kez üretilir) */
+function _kumas(res) {
+  if (!_kumaslar[res]) {
+    const d = _gurultu_ham(res, res, Math.max(6, Math.floor(res / 26)), 77, 3), v = new Uint8Array(res * res * 4);
+    for (let i = 0; i < d.length; i++) v[i * 4] = d[i];
+    _kumaslar[res] = new Doku({ veri: v, en: res, boy: res }, false);
+  }
+  return _kumaslar[res];
+}
+
+/** isabet maskesi için 240x240 alfa; dış çizgi kadar (1 nokta) genişletilir */
+function _kucuk_alfa(tuval_) {
+  _kucuk ??= new Yuzey([240, 240]);
+  const x = _kucuk.x;
+  x.clearRect(0, 0, 240, 240);
+  x.imageSmoothingQuality = "high";
+  x.drawImage(tuval_, 0, 0, 240, 240);
+  const g = _kucuk.pikseller().data, c = new Uint8Array(240 * 240), dolu_ = (u, v) => u >= 0 && v >= 0 && u < 240 && v < 240 && g[(v * 240 + u) * 4 + 3] > 110;
+  for (let y = 0, i = 0; y < 240; y++) {
+    for (let q = 0; q < 240; q++, i++) {
+      const a = g[i * 4 + 3];
+      c[i] = a >= 250 ? a : dolu_(q + 1, y) || dolu_(q - 1, y) || dolu_(q, y + 1) || dolu_(q, y - 1) || dolu_(q + 1, y + 1) || dolu_(q - 1, y - 1) || dolu_(q + 1, y - 1) || dolu_(q - 1, y + 1) ? 250 : a;
     }
   }
-  const t = new Doku({ veri: c, en: res, boy: res });
-  t.kucuk = _alfa_olcekle(c, res, res, 240, 240, 4, 3);     // isabet maskesi için küçük kopya
+  return c;
+}
+
+/** vektör çizimi büyük boyda çizer; kumaş dokusunu ve ince dış çizgiyi ekran kartı ekler */
+function sprite_doku(cizici, poz, res) {
+  const ss = res <= 460 ? 2 : res <= 860 ? 1.5 : 1.25, n = Math.trunc(res * ss);
+  _buyuk ??= new Yuzey([n, n]);
+  _buyuk.c.width = _buyuk.c.height = n;
+  cizici(new Tuval(_buyuk, n / TH), poz);
+  const kumas = _kumas(res), ham = new Doku(_buyuk, false), t = new Doku(null, false, res, res);
+  const fbo = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING), gor = gl.getParameter(gl.VIEWPORT), f = M._fbo(t), kesik = gl.isEnabled(gl.SCISSOR_TEST), p = M.p_doku;
+  gl.viewport(0, 0, res, res);
+  gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+  M._tam(p, ham);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, kumas.no);
+  gl.uniform1i(p.yer("gur"), 1);
+  gl.uniform1f(p.yer("res"), res);
+  gl.uniform1f(p.yer("k"), Math.max(1, Math.round(res / 260)));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindTexture(gl.TEXTURE_2D, null);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, t.no);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.enable(gl.BLEND);
+  if (kesik) gl.enable(gl.SCISSOR_TEST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.viewport(...gor);
+  gl.deleteFramebuffer(f);
+  ham.sil();
+  ekran.tex = null;
+  _doku_izle.register(t, t.no, t);
+  t.kucuk = _kucuk_alfa(_buyuk.c);
   return t;
 }
 

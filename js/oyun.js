@@ -43,7 +43,7 @@ const KALITE = [
   ["Düşük", {olcek: 0.75, arka: 0.45, msaa: 0, sprite: 1.3, bloom: 1, huzme: 0, yansima: 0, detay: 0, parca: 0.45}],
   ["Orta", {olcek: 1.0, arka: 0.5, msaa: 2, sprite: 2.0, bloom: 1, huzme: 1, yansima: 1, detay: 1, parca: 0.8}],
   ["Yüksek", {olcek: 1.0, arka: 0.7, msaa: 4, sprite: 2.6, bloom: 1, huzme: 1, yansima: 1, detay: 2, parca: 1.0}],
-  ["Ultra", {olcek: 1.25, arka: 1.0, msaa: 4, sprite: 3.2, bloom: 1, huzme: 1, yansima: 1, detay: 2, parca: 1.3}],
+  ["Ultra", {olcek: 1.25, arka: 1.0, msaa: 2, sprite: 3.2, bloom: 1, huzme: 1, yansima: 1, detay: 2, parca: 1.3}],
 ];
 
 function panel(r, rk = [18, 14, 36], alfa = 205, kenar = null, yuvarlak = 12, kalin = 2, s = null) {

@@ -2,31 +2,39 @@
 
 **Direct by Kayra Özyer**
 
-Tarayıcıda oynanan 3D boss savaşı oyunu. Kurulum yok, dış kütüphane yok: JavaScript ve WebGL2 ile yazıldı.
+Tarayıcıda oynanan 3D boss savaşı oyunu. İster yandan, ister kendi gözlerinden oyna. Kurulum yok, dış kütüphane yok: JavaScript ve WebGL2 ile yazıldı.
 
-![Oyundan bir savaş](resimler/savas.png)
+![1. şahıs modunda bir savaş](resimler/sahis.png)
 
-## Oynamak için
+## Oyna
 
-- **İnternetten:** https://kayra880.github.io/elementlere-karsi/
-- **Bilgisayarda:** [Releases](https://github.com/kayra880/elementlere-karsi/releases/latest) sayfasından ZIP dosyasını indir, klasöre çıkar, `index.html` dosyasına çift tıkla.
+- **Hemen tarayıcıda:** https://kayra880.github.io/elementlere-karsi/
+- **Bilgisayarına indir:**
+  1. [Releases](https://github.com/kayra880/elementlere-karsi/releases/latest) sayfasında **Assets** altındaki `elementlere-karsi.zip` dosyasını indir. ("Source code" yazanlar oyunun kaynak kodudur, onları indirme.)
+  2. ZIP dosyasına sağ tıkla, **Tümünü ayıkla** de.
+  3. Klasördeki **OYUNU BASLAT.html** dosyasına çift tıkla. İnternet gerekmez.
 
-Güncel Chrome, Edge ya da Firefox ve WebGL2 destekleyen bir ekran kartı gerekir. Orta düzey bir bilgisayar yeter; zayıf bilgisayarda Grafik ekranından Düşük seçilebilir. Klavye ve fare ya da oyun kolu ile oynanır.
+Güncel Chrome, Edge ya da Firefox ve WebGL2 destekleyen bir ekran kartı gerekir. Orta düzey bir bilgisayar yeter; yavaş çalışırsa Grafik ekranından Düşük seçilebilir.
 
 ## Neler var
 
-- 3D karakterler, bosslar ve arenalar; ışık, gölge, yansıma
-- 6 element, 30 bölüm, 15 tanrı ve son savaş; 46 düşmanın her birinin kendi sözleri
-- Kahramanlar ve bosslar Türkçe konuşur, her birinin sesi farklı
-- 23 karakter, onlarca yetenek ve ulti
-- 8 özel hareket, 24 kombo (oyunda: Kontroller > Kombolar)
-- Kutulardan can, güç, hız ya da bomba çıkar
+- **İki bakış açısı:** 3. şahısta platformlar, kombolar ve taklalar; 1. şahısta serbest dolaşılan 3D arenalar, kendi ellerin ve rün büyüleri. Bakış açısı ve zorluk hikâyenin başında seçilir, hikâye bitene kadar değişmez.
+- **Rün büyüleri (1. şahıs):** sağ tıkı basılı tut, fareyle okları çiz, bırak. Hatasız çizersen büyü daha güçlü çıkar.
+- **16 arena:** Volkan, Ada, Kanyon, Orman, Buzul, Fırtına Tepesi, Müze, Kütüphane, Opera Sahnesi, Eski Gar, Şato Salonu, Dökümhane, Büyük Sera, Gece Limanı, Uzay İstasyonu, Gece Pazarı
+- 6 element, 30 bölüm, 15 tanrı ve son savaş
+- 1\. şahısta 15. bölümde yolunu kaybetmiş yaşlı bir kadın. Ona yardım edip etmemek sana kalmış, ama seçimin hikâyenin sonunu değiştirir.
+- 24 karakter, onlarca yetenek ve ulti, 24 kombo
+- Ara sahneler ve Türkçe seslendirme
+- 20 dil (Ayarlar > Dil). Menüler çevrildi; uzun metinlerin bir kısmı Türkçe ve İngilizce dışındaki dillerde İngilizce görünür.
 - Oyun kolu desteği ve değiştirilebilir tuşlar
 - Düşük, Orta, Yüksek ve Ultra grafik seçenekleri
 
+![3. şahıs modunda bir savaş](resimler/savas.png)
 ## Kontroller
 
 Hepsi oyunda **Kontroller > Tuş atama ve oyun kolu** ekranından değiştirilebilir.
+
+### 3. şahıs
 
 | Ne yapar | Klavye ve fare | Oyun kolu (Xbox düzeni) |
 | --- | --- | --- |
@@ -44,9 +52,25 @@ Hepsi oyunda **Kontroller > Tuş atama ve oyun kolu** ekranından değiştirileb
 | duraklat | ESC ya da P | Start |
 | tam ekran | F11 | |
 
-## Konuşma sesi
+### 1. şahıs
 
-Konuşmayı bilgisayarda yüklü Türkçe ses okur. Türkçe ses yoksa oyun kendi ürettiği daha mekanik sesi kullanır. Windows'ta Türkçe ses, Ayarlar > Saat ve dil > Konuşma bölümünden eklenebilir. Sesin düzeyi oyunun Ayarlar ekranındadır.
+| Ne yapar | Klavye ve fare | Oyun kolu (Xbox düzeni) |
+| --- | --- | --- |
+| yürü | W A S D | sol çubuk |
+| bak | fare | sağ çubuk |
+| zıpla; havada bir daha | Boşluk | A |
+| eğil; koşarken kay | Ctrl ya da C | LT |
+| sıyrıl | Shift | B |
+| ateş et | sol tık | RT |
+| rün çiz (basılı tut) | sağ tık + fare | LB + sağ çubuk |
+| yumruk; tam zamanında basınca mermiyi karşıla | F | X |
+| tekme | E | Y |
+| karakterin gücü | R | RB |
+| duraklat | ESC ya da P | Start |
+
+## Sesler
+
+Kahramanların ve bossların bağırışları gerçek ses kayıtlarından yapıldı. Türkçe konuşmaları bilgisayarda yüklü Türkçe ses okur; yoksa oyun kendi ürettiği daha mekanik sesi kullanır. Sesli konuşma yalnız Türkçede var.
 
 İlerleme tarayıcıda saklanır. Ayarlar ekranından dosyaya indirip başka bir bilgisayarda yükleyebilirsin.
 
@@ -60,6 +84,12 @@ Konuşmayı bilgisayarda yüklü Türkçe ses okur. Türkçe ses yoksa oyun kend
 | `js/uc_boyut.js` | 3D sahne: iskelet, kamera, gölge, arenalar |
 | `js/golge.js` | ekran kartı programları (GLSL) |
 | `js/ses_giris.js` | ses, müzik, klavye, fare, kayıt |
+| `js/arenalar.js` | on yeni arena ve eşyaları |
+| `js/sahis.js` | 1. şahıs savaşı, rün büyüleri, hikâye akışı |
+| `js/sahis3d.js` | 1. şahıs grafikleri: ışık, eller, efektler |
+| `js/sahis_sahne.js` | ara sahneler ve cadı hikâyesi |
+| `js/dil.js` | 20 dil |
+| `js/kayit_ses.js` | ses kayıtları |
 | `js/kumanda.js` | tuş atama ve oyun kolu |
 | `js/konus.js` | karakter sesleri |
 | `js/cekirdek.js` | küçük yardımcılar |

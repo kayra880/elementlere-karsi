@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elementlere Karşı</title>
+<meta name="description" content="Elementlere Karşı: tarayıcıda oynanan 2D boss savaşı oyunu. Direct by Kayra Özyer.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23241040'/><path d='M18 3 7 18h7l-2 11 13-16h-8z' fill='%23ffd054'/></svg>">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { display: grid; place-items: center; touch-action: none; user-select: none; }
+  canvas { display: block; cursor: default; }
+  #bekle, #mesaj { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; white-space: pre-line;
+    color: #ffe8a0; font: 600 20px "Segoe UI", Verdana, sans-serif; background: #0c081c; }
+  #bekle[hidden], #mesaj[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas id="oyun"></canvas>
+<div id="bekle">Elementlere Karşı hazırlanıyor...
+İlk açılış, ekran kartına göre biraz sürebilir.</div>
+<div id="mesaj" role="alert" hidden></div>
+<noscript>Bu oyun için JavaScript açık olmalı.</noscript>
+<script src="js/cekirdek.js"></script>
+<script src="js/golge.js"></script>
+<script src="js/motor.js"></script>
+<script src="js/ses_giris.js"></script>
+<script>
+  // Bilgisayardan açılınca varsa eski Python sürümünün kaydı okunur (üst klasördeki eski_kayit.js; paylaşılmaz)
+  if (location.protocol === "file:") document.write('<script src="../eski_kayit.js"><\/script>');
+</script>
+<script src="js/oyun.js"></script>
+<script src="js/basla.js"></script>
+</body>
+</html>

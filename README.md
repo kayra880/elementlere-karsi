@@ -24,9 +24,9 @@ Güncel Chrome, Edge ya da Firefox ve WebGL2 destekleyen bir ekran kartı gereki
 - 6 element, 30 bölüm, 15 tanrı ve son savaş
 - 1\. şahısta 15. bölümde yolunu kaybetmiş yaşlı bir kadın. Ona yardım edip etmemek sana kalmış, ama seçimin hikâyenin sonunu değiştirir.
 - 24 karakter, onlarca yetenek ve ulti, 24 kombo
-- Ara sahneler ve Türkçe seslendirme
-- 20 dil (Ayarlar > Dil). Menüler çevrildi; uzun metinlerin bir kısmı Türkçe ve İngilizce dışındaki dillerde İngilizce görünür.
-- Oyun kolu desteği ve değiştirilebilir tuşlar
+- Ara sahneler ve gerçek kayıtlardan yapılmış karakter sesleri
+- 20 dil (Ayarlar > Dil). Bütün diyaloglar, ara sahneler ve menüler çevrildi; yetenek açıklaması ve karakter unvanı gibi bazı metinler Türkçe dışındaki dillerde İngilizce görünür.
+- İki bakış açısında da tam oyun kolu desteği: nişan yardımı, titreşim, ayarlanabilir bakış hızı ve değiştirilebilir düğmeler
 - Düşük, Orta, Yüksek ve Ultra grafik seçenekleri
 
 ![3. şahıs modunda bir savaş](resimler/savas.png)
@@ -62,7 +62,8 @@ Hepsi oyunda **Kontroller > Tuş atama ve oyun kolu** ekranından değiştirileb
 | eğil; koşarken kay | Ctrl ya da C | LT |
 | sıyrıl | Shift | B |
 | ateş et | sol tık | RT |
-| rün çiz (basılı tut) | sağ tık + fare | LB + sağ çubuk |
+| rün çiz (basılı tut) | sağ tık + fare | LB + sağ çubuk ya da yön tuşları |
+| bossa dön | Q | sağ çubuğa bas (R3) |
 | yumruk; tam zamanında basınca mermiyi karşıla | F | X |
 | tekme | E | Y |
 | karakterin gücü | R | RB |
@@ -70,7 +71,7 @@ Hepsi oyunda **Kontroller > Tuş atama ve oyun kolu** ekranından değiştirileb
 
 ## Sesler
 
-Kahramanların ve bossların bağırışları gerçek ses kayıtlarından yapıldı. Türkçe konuşmaları bilgisayarda yüklü Türkçe ses okur; yoksa oyun kendi ürettiği daha mekanik sesi kullanır. Sesli konuşma yalnız Türkçede var.
+Karakterlerin sesleri beş gerçek ses kaydından yapıldı; her karakter bunları kendi tonunda kullanır. Oyunda yapay zekâ ya da bilgisayar sesi yok. Diyaloglar yalnız Türkçede uzun uzun seslendirilir; öbür dillerde kısa bir sesle birlikte yazı olarak görünür.
 
 İlerleme tarayıcıda saklanır. Ayarlar ekranından dosyaya indirip başka bir bilgisayarda yükleyebilirsin.
 

@@ -209,6 +209,7 @@ class Ekran {
 
   blit(g, yer) {
     let x = yer[0], y = yer[1];
+    if (g instanceof Kukla) return U3.kukla_ciz(g, x + g.w / 2, y + g.h / 2);
     if (g.hacim || g.ek[0] || g.ek[1] || g.ek[2]) return this.sprite(g, x + g.w / 2, y + g.h / 2);
     if (g.doku.no !== this.tex) { this.bosalt(); this.tex = g.doku.no; }
     if (g.net) {                                            // yazılar tam piksele oturur: keskin görünür
@@ -221,6 +222,7 @@ class Ekran {
 
   /** hacimli, sahne ışıklarını alan resim; (x, y) merkez, aci derece */
   sprite(g, x, y, sx = 1, sy = 1, aci = 0, erit = 0) {
+    if (g instanceof Kukla) return U3.kukla_ciz(g, x, y, sx, sy, aci);
     this.bosalt();
     const p = M.p_sprite, r = radyan(aci), ca = Math.cos(r), sa = Math.sin(r), w = g.w * sx / 2, h = g.h * sy / 2, t = g.ton;
     M.kullan(p);
@@ -427,7 +429,7 @@ class Motor {
     this.arenalar = {}; this.kart = "";
     this.oran = 1; this.uyarla = true; this.cizildi = false; this.sure_ = []; this.son_ = 0; this.kilit = false; this.ilk_sure = 0;
     this.sinir = [0, 0];                                    // görüntünün en büyük boyu (0: pencereyi doldur)
-    this.fbolar = []; this.dokular = []; this.rb = null;
+    this.fbolar = []; this.dokular = []; this.rb = null; this.rd = null; this.gok_ = ""; this.gok_no = 0; this.duvar3 = null;
     this._L = new Float32Array(64); this._LR = new Float32Array(48); this._plat = new Float32Array(32);
   }
 
@@ -445,15 +447,16 @@ class Motor {
     this.kart = m ? m[1] : kart;
     const ek = this.derleyici = gl.getExtension("KHR_parallel_shader_compile");
     const P = { p_sekil: [VS_SEKIL, FS_SEKIL], p_sprite: [VS_SEKIL, FS_SPRITE], p_kopya: [VS_TAM, FS_KOPYA], p_parlak: [VS_TAM, FS_PARLAK],
-      p_buyut: [VS_TAM, FS_BUYUT], p_huzme: [VS_TAM, FS_HUZME], p_son: [VS_TAM, FS_SON], p_doku: [VS_TAM, FS_DOKU] };
+      p_buyut: [VS_TAM, FS_BUYUT], p_huzme: [VS_TAM, FS_HUZME], p_son: [VS_TAM, FS_SON], ...U3.programlar() };
     for (const k in P) this[k] = new Program(P[k][0], P[k][1], k.slice(2));
     this.arkalar = {};
     this.istenen = new Set();                               // derlenmeyi bekleyen arenalar
     this.arka_programi(5, 7);
     while (!Object.keys(P).every(k => this[k].hazir(ek)) || !this.arkalar["5,7"].hazir(ek)) await new Promise(r => setTimeout(r, 15));
     for (const k in P) this[k].denetle();
-    gl.bindVertexArray(gl.createVertexArray());
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bindVertexArray(this.vao = gl.createVertexArray());
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo = gl.createBuffer());
+    gl.depthFunc(gl.LEQUAL);
     gl.bufferData(gl.ARRAY_BUFFER, 1024, gl.STREAM_DRAW);
     [[2, 0], [2, 8], [4, 16], [4, 32]].forEach(([n, k], a) => {
       gl.enableVertexAttribArray(a);
@@ -470,6 +473,7 @@ class Motor {
     this.gurultu = new Doku({ veri: v, en: 256, boy: 256 }, false);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    U3.kur();
     this.boyutla();
   }
 
@@ -481,7 +485,9 @@ class Motor {
     if (!p) {
       const suren = Object.values(this.arkalar).some(q => !q.tamam);
       if (suren && !bekle) { this.istenen.add(k); return null; }           // aynı anda tek derleme: kart yorulmasın
-      const sabit = FS_ARKA.replace("uniform int e,tur,kalite,pn,ln;", `uniform int kalite,pn,ln; const int e=${e}; const int tur=${tur};`);
+      const sabit = FS_ARKA.replace("uniform int e,tur,kalite,pn,ln;", `uniform int kalite,pn,ln;
+#define UC ${tur === 7 ? 0 : 1}
+const int e=${e}; const int tur=${tur}; const int uc=${tur === 7 ? 0 : 1};`);
       p = this.arkalar[k] = new Program(VS_TAM, sabit, "arka " + k);
     }
     if (!bekle && !p.hazir(this.derleyici)) return null;
@@ -532,7 +538,8 @@ class Motor {
     this.fbolar.forEach(f => gl.deleteFramebuffer(f));
     this.dokular.forEach(d => gl.deleteTexture(d.no));
     if (this.rb) gl.deleteRenderbuffer(this.rb);
-    this.rb = null; this.boy_taban = taban; this.boy_ = taban + this.oran;
+    if (this.rd) gl.deleteRenderbuffer(this.rd);
+    this.rb = null; this.gok_ = ""; this.boy_taban = taban; this.boy_ = taban + this.oran;
     this.vp = [Math.floor((en - vw) / 2), Math.floor((boy - vh) / 2), vw, vh]; this.vk = k;
     const s = A.olcek * this.oran, a = A.arka * this.oran;
     this.sw = Math.max(64, Math.trunc(vw * s)); this.sh = Math.max(64, Math.trunc(vh * s));
@@ -542,6 +549,7 @@ class Motor {
     [this.d_sahne, this.f_sahne] = hedef(this.sw, this.sh);
     [this.d_arka, this.f_arka] = hedef(this.aw, this.ah);
     this.f_ms = this.f_sahne;
+    let ornek_n = 0;
     if (A.msaa) {
       this.rb = gl.createRenderbuffer();
       gl.bindRenderbuffer(gl.RENDERBUFFER, this.rb);
@@ -552,10 +560,16 @@ class Motor {
         const f = gl.createFramebuffer();
         gl.bindFramebuffer(gl.FRAMEBUFFER, f);
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, this.rb);
-        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) this.f_ms = f;
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) { this.f_ms = f; ornek_n = n; }
         this.fbolar.push(f);
       }
     }
+    this.rd = gl.createRenderbuffer();                      // 3D için derinlik
+    gl.bindRenderbuffer(gl.RENDERBUFFER, this.rd);
+    if (ornek_n) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, ornek_n, gl.DEPTH_COMPONENT24, this.sw, this.sh);
+    else gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, this.sw, this.sh);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.f_ms);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.rd);
     this.seviye = [];
     let w = this.sw, h = this.sh;
     for (let i = 0; i < 6; i++) {
@@ -583,7 +597,7 @@ class Motor {
     }
     this.son_ = simdi;
     this.arka_planda_derle();
-    this.t = t % 3600; this.sahnede = this.cizildi = false;
+    this.t = t % 3600; this.sahnede = this.cizildi = false; U3.butce = 14;
     this.boyutla();
     Doku.temizle();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -617,6 +631,10 @@ class Motor {
       gl.uniform3fv(p.yer("LR"), this._LR.subarray(0, n * 3));
     }
     if (ortam) gl.uniform3fv(p.yer("ortam"), ortam);
+    if (p === this.p_sprite && this.sahnede && U3.S) {      // aynı ışıklar 3D karakterlere de vurur
+      U3.isik(isiklar, ekran.gor);
+      if (ortam) { this.kullan(this.p_kukla); gl.uniform3fv(this.p_kukla.yer("ortam"), ortam); this.kullan(p); }
+    }
   }
 
   /** canlı arka plan: gök, bulut, dağ, orman/deniz/tapınak, zemin, platformlar */
@@ -624,14 +642,7 @@ class Motor {
     const hazir = this.arka_programi(tur === 7 ? 5 : e, tur >= 5 ? tur : 0, !this.derleyici || !!window.TEST_BEKLE);
     const p = hazir || this.arka_programi(5, 7, true);      // derlenene kadar menü manzarası bu arenanın renkleriyle çizilir
     this.isik_ver(p, isiklar);
-    let [ust, orta, ufuk, dag, yer, gun] = TEMA[e];
-    if (tur === 5) {
-      [ust, orta, ufuk] = [[ust, 0.15], [orta, 0.4], [ufuk, 1]].map(([r, k]) => r.map((a, i) => a * 0.62 + ozel[i] * 0.2 * k));
-    } else if (tur === 6) {
-      [ust, orta, ufuk, dag, gun] = [[0.008, 0.004, 0.04], [0.05, 0.025, 0.15], [0.3, 0.14, 0.46], [0.16, 0.1, 0.32], [0.8, 0.6, 1]];
-    } else if (tur === 7) {
-      [ust, orta, ufuk, dag, yer, gun] = [[0.02, 0.014, 0.075], [0.11, 0.06, 0.24], [0.52, 0.2, 0.4], [0.2, 0.13, 0.34], [0.13, 0.09, 0.2], [0.95, 0.88, 1]];
-    }
+    const [ust, orta, ufuk, dag, yer, gun] = arena_renk(e, tur, ozel);
     const V = { ust, orta, ufuk, dag, yer, gunr: gun, ozel, gun: [tur !== 7 ? 800 : 820, 130, e !== 0 && e !== 2 ? 40 : 46] };
     for (const k in V) gl.uniform3fv(p.yer(k), V[k]);
     const F = { t: this.t, kam, kay, flas, sahne };
@@ -663,25 +674,57 @@ class Motor {
   sahne_basla(e = null, tur = 0, kam = 0, kay = 0, gor = [1, 1, 0, 0], plat = [], isiklar = [], flas = 0, sahne = 0.9, ozel = [1, 0.85, 0.5], renk = [0, 0, 0], ortam = [1, 1, 1]) {
     ekran.bosalt();
     this.sahnede = this.cizildi = true;
-    if (e != null) {
+    const uc = e != null && tur !== 7, S = { gor, goz: [500 + kay * 1.6, uc ? UFUK_Y * gor[1] + gor[3] : 300], ortam, gunr: [0.9, 0.85, 1], isiklar, arena: uc ? 1 : null, ozel, sahne, duvar: uc && this.duvar3 != null, golgeli: uc };
+    [U3.onceki, U3.golgeci] = [U3.golgeci, []];
+    if (uc) {
+      S.ortam = ORTAM[e].map(v => v / 200 * sahne); S.gunr = arena_renk(e, tur, ozel)[5];
+      if (tur === 6) S.ortam = [0.9, 0.82, 1.1].map(v => v * sahne);
+      U3.golge_ciz(kam);
+      this.gok_ciz(e, tur, kam, flas, sahne, ozel);
+    } else if (e != null) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.f_arka);
       gl.viewport(0, 0, this.aw, this.ah);
       this.arka_ciz(e, tur, kam, kay, gor, plat, isiklar.map(([x, y, r, c]) => [x - kam, y, r, c]), flas, sahne, ozel);
+      this.gok_ = "";
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.f_ms);
     gl.viewport(0, 0, this.sw, this.sh);
     if (e == null) {
       gl.clearColor(renk[0] / 255, renk[1] / 255, renk[2] / 255, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     } else {
-      this._tam(this.p_kopya, this.d_arka);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.disable(gl.BLEND);
+      if (uc) {
+        const k = this.GOK_K, p = this.p_gok;
+        this._tam(p, this.d_arka);
+        gl.uniform4f(p.yer("kes"), k / gor[0], k / gor[1], (-gor[2] / gor[0] - kam + kay * 0.7 + 60) * k / 1000, 1 - k / gor[1] + (gor[3] / gor[1] - 36) * k / 600);
+        gl.uniform3f(p.yer("ek"), flas * 0.5, flas * 0.5, flas * 0.75);
+      } else this._tam(this.p_kopya, this.d_arka);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.enable(gl.BLEND);
     }
     ekran.gor = gor; ekran.net_k = this.vk * this.ayar.olcek;
+    U3.kamera_kur(S);
+    if (uc) U3.arena_ciz(e, tur, kam, gor, plat, flas, this.duvar3 ?? 1000);
+    this.duvar3 = null;
     this.isik_ver(this.p_sprite, isiklar, ortam);
     gl.uniform1f(this.p_sprite.yer("t"), this.t);
+  }
+
+  /** gök ve uzak dağlar ayrı dokuda durur; kamera sabitken her karede dörtte biri tazelenir */
+  gok_ciz(e, tur, kam, flas, sahne, ozel) {
+    const k = this.GOK_K, hazir = this.arkalar[(tur === 7 ? 5 : e) + "," + (tur >= 5 ? tur : 0)]?.tamam, ad = [e, tur, kam.toFixed(1), sahne, hazir, ozel].join();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.f_arka);
+    gl.viewport(0, 0, this.aw, this.ah);
+    if (ad === this.gok_) {
+      const i = this.gok_no = (this.gok_no + 1) % 4, h = Math.ceil(this.ah * 0.72 / 4);   // alt kısım zeminin arkasında kalır
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, this.ah - (i + 1) * h, this.aw, h);
+    }
+    this.gok_ = ad;
+    this.arka_ciz(e, tur, kam, 0, [k, k, (60 - kam) * k, 36 * k], [], [], 0, sahne, ozel);
+    gl.disable(gl.SCISSOR_TEST);
   }
 
   /** parıltı, ışık huzmesi, yansıma, bükülme; sonucu pencereye yazar */
@@ -768,10 +811,25 @@ class Motor {
     let g = this.arenalar[k];
     if (!g || !g.tamam) {
       ekran.bosalt();
-      const d = g ? g.doku : new Doku(null, false, 720, 432), f = this._fbo(d), gor = ekran.gor;
+      U3.golge_kur();                                       // çizim hedefini değiştirir: önce hazır olsun
+      const d = g ? g.doku : new Doku(null, false, 720, 432), f = this._fbo(d), gor = ekran.gor, kesik = gl.isEnabled(gl.SCISSOR_TEST), rd = gl.createRenderbuffer();
+      if (kesik) gl.disable(gl.SCISSOR_TEST);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, rd);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, 720, 432);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rd);
       gl.viewport(0, 0, 720, 432);
-      const tamam = this.arka_ciz(e, tur, 0, 0, [1, 1, 0, 0], PLATFORM[e].map(q => [...q, 0]), [], 0, 1);
-      gl.deleteFramebuffer(f);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      let tamam = this.arka_ciz(e, tur, 0, 0, [1, 1, 0, 0], [], [], 0, 1);
+      if (tur !== 7) {
+        if (U3.butce > 0 || window.TEST_BEKLE) {
+          const G = [1, 1, 0, 0];
+          U3.kamera_kur({ gor: G, goz: [500, UFUK_Y], ortam: ORTAM[e].map(v => v / 190), gunr: [1, 1, 1], isiklar: [], arena: 1, ozel: [1, 0.85, 0.5], sahne: 1, golgeli: false, duvar: false });
+          U3.arena_ciz(e, tur, 0, G, PLATFORM[e], 0);
+          U3.butce = 0;
+        } else tamam = false;
+      }
+      gl.deleteFramebuffer(f); gl.deleteRenderbuffer(rd);
+      if (kesik) gl.enable(gl.SCISSOR_TEST);
       this.ui();
       ekran.gor = gor;
       g = this.arenalar[k] = new HD(d, W, H);
@@ -796,6 +854,7 @@ class Motor {
   }
 }
 
+Motor.prototype.GOK_K = 1000 / 1120;                        // gök dokusu ekrandan biraz geniştir
 const ekran = new Ekran(), M = new Motor();
 const ekranBoyu = () => [Math.round(screen.width * devicePixelRatio), Math.round(screen.height * devicePixelRatio)];
 
@@ -924,138 +983,4 @@ function gurultu(en, boy, hucre = 64, tohum = 1, oktav = 5) {
   for (let i = 0; i < h.length; i++) { p.data[i * 4] = p.data[i * 4 + 1] = p.data[i * 4 + 2] = h[i]; p.data[i * 4 + 3] = 255; }
   y.x.putImageData(p, 0, 0);
   return y;
-}
-
-/** alfa kanalını yeniden boyutlar (alan ortalaması) */
-function _alfa_olcekle(a, w, h, W2, H2, adim = 1, kay = 0) {
-  const c = new Uint8Array(W2 * H2), kx = w / W2, ky = h / H2;
-  for (let y = 0; y < H2; y++) {
-    const y0 = Math.floor(y * ky), y1 = Math.min(h, Math.max(y0 + 1, Math.ceil((y + 1) * ky)));
-    for (let x = 0; x < W2; x++) {
-      const x0 = Math.floor(x * kx), x1 = Math.min(w, Math.max(x0 + 1, Math.ceil((x + 1) * kx)));
-      let t = 0;
-      for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) t += a[(j * w + i) * adim + kay];
-      c[y * W2 + x] = t / ((y1 - y0) * (x1 - x0));
-    }
-  }
-  return c;
-}
-
-let _buyuk = null, _kucuk = null;                           // yeniden kullanılan çizim yüzeyleri
-const _kumaslar = {};
-
-/** kumaş dokusunun gürültüsü (her boy için bir kez üretilir) */
-function _kumas(res) {
-  if (!_kumaslar[res]) {
-    const d = _gurultu_ham(res, res, Math.max(6, Math.floor(res / 26)), 77, 3), v = new Uint8Array(res * res * 4);
-    for (let i = 0; i < d.length; i++) v[i * 4] = d[i];
-    _kumaslar[res] = new Doku({ veri: v, en: res, boy: res }, false);
-  }
-  return _kumaslar[res];
-}
-
-/** isabet maskesi için 240x240 alfa; dış çizgi kadar (1 nokta) genişletilir */
-function _kucuk_alfa(tuval_) {
-  _kucuk ??= new Yuzey([240, 240]);
-  const x = _kucuk.x;
-  x.clearRect(0, 0, 240, 240);
-  x.imageSmoothingQuality = "high";
-  x.drawImage(tuval_, 0, 0, 240, 240);
-  const g = _kucuk.pikseller().data, c = new Uint8Array(240 * 240), dolu_ = (u, v) => u >= 0 && v >= 0 && u < 240 && v < 240 && g[(v * 240 + u) * 4 + 3] > 110;
-  for (let y = 0, i = 0; y < 240; y++) {
-    for (let q = 0; q < 240; q++, i++) {
-      const a = g[i * 4 + 3];
-      c[i] = a >= 250 ? a : dolu_(q + 1, y) || dolu_(q - 1, y) || dolu_(q, y + 1) || dolu_(q, y - 1) || dolu_(q + 1, y + 1) || dolu_(q - 1, y - 1) || dolu_(q + 1, y - 1) || dolu_(q - 1, y + 1) ? 250 : a;
-    }
-  }
-  return c;
-}
-
-/** vektör çizimi büyük boyda çizer; kumaş dokusunu ve ince dış çizgiyi ekran kartı ekler */
-function sprite_doku(cizici, poz, res) {
-  const ss = res <= 460 ? 2 : res <= 860 ? 1.5 : 1.25, n = Math.trunc(res * ss);
-  _buyuk ??= new Yuzey([n, n]);
-  _buyuk.c.width = _buyuk.c.height = n;
-  cizici(new Tuval(_buyuk, n / TH), poz);
-  const kumas = _kumas(res), ham = new Doku(_buyuk, false), t = new Doku(null, false, res, res);
-  const fbo = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING), gor = gl.getParameter(gl.VIEWPORT), f = M._fbo(t), kesik = gl.isEnabled(gl.SCISSOR_TEST), p = M.p_doku;
-  gl.viewport(0, 0, res, res);
-  gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
-  M._tam(p, ham);
-  gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D, kumas.no);
-  gl.uniform1i(p.yer("gur"), 1);
-  gl.uniform1f(p.yer("res"), res);
-  gl.uniform1f(p.yer("k"), Math.max(1, Math.round(res / 260)));
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.bindTexture(gl.TEXTURE_2D, null);
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, t.no);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  gl.generateMipmap(gl.TEXTURE_2D);
-  gl.enable(gl.BLEND);
-  if (kesik) gl.enable(gl.SCISSOR_TEST);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-  gl.viewport(...gor);
-  gl.deleteFramebuffer(f);
-  ham.sil();
-  ekran.tex = null;
-  _doku_izle.register(t, t.no, t);
-  t.kucuk = _kucuk_alfa(_buyuk.c);
-  return t;
-}
-
-// ---------------- piksel piksel isabet maskeleri ----------------
-class Maske {
-  constructor(w, h, dolu_ = false) { this.w = w; this.h = h; this.b = new Uint8Array(w * h); if (dolu_) this.b.fill(1); }
-  get_at(p) { return this.b[p[1] * this.w + p[0]]; }
-  overlap_area(m, yer, ilk = false) {
-    const [dx, dy] = yer;
-    let n = 0;
-    for (let y = Math.max(0, -dy); y < m.h && y + dy < this.h; y++) {
-      for (let x = Math.max(0, -dx); x < m.w && x + dx < this.w; x++) {
-        if (m.b[y * m.w + x] && this.b[(y + dy) * this.w + x + dx]) { if (ilk) return 1; n++; }
-      }
-    }
-    return n;
-  }
-  overlap(m, yer) { return this.overlap_area(m, yer, true) > 0; }
-  /** kenar noktaları (her 'adim' noktada bir) */
-  outline(adim = 1) {
-    const dol = (x, y) => x >= 0 && y >= 0 && x < this.w && y < this.h && this.b[y * this.w + x];
-    const bas = this.b.indexOf(1);
-    if (bas < 0) return [];
-    const Y = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], x0 = bas % this.w, y0 = Math.floor(bas / this.w), c = [];
-    let x = x0, y = y0, d = 0;
-    for (let n = 0; n < 6000; n++) {
-      c.push([x, y]);
-      let k = 0;
-      for (; k < 8; k++) {
-        const q = (d + 6 + k) % 8;
-        if (dol(x + Y[q][0], y + Y[q][1])) { x += Y[q][0]; y += Y[q][1]; d = q; break; }
-      }
-      if (k === 8 || (x === x0 && y === y0)) break;
-    }
-    return c.filter((_, i) => i % adim === 0);
-  }
-}
-
-function sprite_maskesi(g) {
-  const w = Math.trunc(g.w), h = Math.trunc(g.h), k = `${w},${h},${g.ters}`;
-  let m = g.doku.maskeler[k];
-  if (!m) {
-    m = g.doku.maskeler[k] = new Maske(w, h);
-    const a = _alfa_olcekle(g.doku.kucuk, 240, 240, w, h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m.b[y * w + x] = a[y * w + (g.ters ? w - 1 - x : x)] > 120 ? 1 : 0;
-  }
-  return m;
-}
-
-const _daireler = {};
-function daire_maskesi(r) {
-  if (!_daireler[r]) {
-    const m = _daireler[r] = new Maske(r * 2 + 1, r * 2 + 1);
-    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r) m.b[(y + r) * m.w + x + r] = 1;
-  }
-  return _daireler[r];
 }

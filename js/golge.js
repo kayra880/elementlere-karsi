@@ -53,15 +53,6 @@ const VS_TAM = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 out vec2 uv; void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); uv=p; gl_Position=vec4(p*2.-1.,0,1); }`;
 
-// karakter dokusu: kumaş dokusu ve ince koyu dış çizgi
-const FS_DOKU = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D;
-in vec2 uv; uniform sampler2D tex; uniform sampler2D gur; uniform float res,k; out vec4 o;
-float A(vec2 d){ vec2 q=uv+d*k/res; return q.x<0.||q.y<0.||q.x>1.||q.y>1.?0.:textureLod(tex,q,0.).a; }
-void main(){ vec4 c=textureLod(tex,uv,0.); float n=0.;
- if(c.a<.995){ float m=max(max(max(A(vec2(1,0)),A(vec2(-1,0))),max(A(vec2(0,1)),A(vec2(0,-1)))),max(max(A(vec2(1,1)),A(vec2(-1,-1))),max(A(vec2(1,-1)),A(vec2(-1,1))))); if(m>.4333)n=.98*(1.-c.a); }
- o=vec4(c.rgb*min(1.,textureLod(gur,uv,0.).r+.6588)+vec3(.0627,.0392,.0863)*n,c.a+n); }`;
-
 const FS_KOPYA = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 in vec2 uv; uniform sampler2D tex; out vec4 o; void main(){o=vec4(textureLod(tex,uv,0.).rgb,1);}`;
@@ -151,9 +142,9 @@ vec3 ortu(float X,float dy,vec3 k){ if(tur>4)return k; vec3 r=e==2?vec3(.4,.48,.
 float cim(float X){ if(tur>4)return 0.; if(e==4)return 4.+5.*g1(vec2(X*.05,1.)); if(e!=2&&e!=3)return 0.; float s=sin(t*1.6+X*.025)*1.3; float a=g1(vec2((X+s)*.62,5.)); float b=abs(fract((X+s)*.19)-.5)*2.; return 3.+15.*a*a+6.*b*a; }
 void main(){
  vec2 p=(vec2(uv.x*1000.,(1.-uv.y)*600.)-gor.zw)/gor.xy; p.x-=kam; float px=max(.6,fwidth(p.y)*1.2);
- float X=p.x+kam, us=Z+(g1(vec2(X*.06,9.))-.5)*4., ot=cim(X); vec3 c=vec3(0);
+ float X=p.x+kam, us=uc==1?900.:Z+(g1(vec2(X*.06,9.))-.5)*4., ot=uc==1?0.:cim(X); vec3 c=vec3(0);
  if(p.y-us+ot<px){                                       // zeminin örttüğü yerde gök, dağ, orman hesaplanmaz
- bool su=e==1&&tur<5; const float H0=436.;
+ bool su=uc==0&&e==1&&tur<5; const float H0=436.;
  float h3=su?H0+px*.5:dagh(p,.5,506.,96.,4.7+float(e),px), a3=clamp((p.y-h3)/px+.5,0.,1.);
  if(a3<1.){
   float h2=dagh(p,.28,470.,190.,2.3+float(e),px), a2=clamp((p.y-h2)/px+.5,0.,1.);
@@ -174,11 +165,14 @@ void main(){
  if(su){ if(p.y>H0){ float d=(p.y-H0)/70.; float X=p.x+kam*(.3+.45*d); float y2=1./(d+.12); float w=fbm(vec2(X*.012*y2,y2*3.4+t*.35),4), w2=fbm(vec2(X*.03*y2-t*.25,y2*6.),3); vec3 s=mix(ufuk*.75,vec3(.02,.12,.2),smoothstep(0.,1.,d)); s+=vec3(.25,.5,.6)*pow(w,3.)*1.3; s+=gunr*pow(w2,3.5)*7.*exp(-abs(p.x-gun.x)/(26.+130.*d)); c=mix(c,s,clamp((p.y-H0)/px,0.,1.)); } }
  else dagkat(c,p,.5,h3,a3,4.7+float(e),.12);
  if(p.y>360.){ float sm=fbm(vec2(p.x+kam*.55+t*9.,p.y*2.6)*.006,4); c=mix(c,mix(ufuk,gunr*.7,.25),smoothstep(.38,.8,sm)*smoothstep(360.,490.,p.y)*.5); }
+#if UC==0
  if(tur==5||tur==6){ sutun(c,p,.42,3.,150.,13.,262.,px,.45); sutun(c,p,.72,8.,262.,25.,176.,px,.08); }
  else if(e!=1){ agac(c,p,.62,2.,px,.75); agac(c,p,.84,6.,px,.62); }
  else { float X=p.x+kam*.8; float h=Z+8.-62.*smoothstep(.45,.95,fbm(vec2(X*.009,2.),4)*1.45); if(p.y>h)c=mix(c,tas(vec2(X,p.y),vec3(.16,.23,.28),.022,3.)+vec3(.2,.35,.4)*smoothstep(4.,0.,p.y-h)*.4,clamp((p.y-h)/px,0.,1.)); }
+#endif
  if(e==0&&tur<5) c+=vec3(.75,.17,.03)*smoothstep(330.,505.,p.y)*.24*(.85+.15*sin(t*2.));
  }
+#if UC==0
  for(int i=0;i<pn;i++){ if(p.y-us+ot>=px)break; vec4 q=plat[i]; float lx=X-q.x; if(lx<-8.||lx>q.z+8.||p.y<q.y-26.||p.y>q.y+76.)continue; float u=clamp(lx/q.z,0.,1.); float alt=q.y+15.+34.*pow(max(0.,sin(u*3.1416)),.7)*(.45+.9*g1(vec2(X*.055,float(i)+q.x)));
   float kn=min(lx,q.z-lx)+3.*(g1(vec2(p.y*.2,q.x))-.5); float cm=cim(X)*smoothstep(0.,14.,kn); float d=min(min(p.y-q.y+cm,alt-p.y),kn); if(d<=0.)continue;
   vec3 lm=lamba(p); float dy=p.y-q.y; vec3 k=tas(vec2(X,p.y),tur<5?yer:vec3(.55,.5,.6),.026,q.x)*(1.08-.75*smoothstep(0.,48.,dy)); k+=k*lm*1.2; if(dy<5.+4.*g1(vec2(X*.3,2.))&&(cm>0.))k=ortu(X,dy,k)*(.75+.5*smoothstep(8.,-6.,dy))*(1.+lm); else if(cm<=0.){ k+=mix(vec3(.3),gunr,.5)*smoothstep(4.,0.,dy)*.35; }
@@ -193,5 +187,6 @@ void main(){
   if(ot>0.&&p.y<us+5.+5.*g1(vec2(X*.3,7.)))k=ortu(X,p.y-us,k)*(.5+.6*smoothstep(us+6.,us-ot,p.y))*(1.+lm);
   for(int i=0;i<pn;i++){ vec4 q=plat[i]; float m=abs(X-q.x-q.z*.5)/(q.z*.55); k*=1.-.4*smoothstep(1.,.3,m)*smoothstep(0.,6.,dy)*smoothstep(40.,8.,dy); }
   c=mix(c,k,clamp((p.y-us+ot)/px,0.,1.)); }
+#endif
  if(e==5)c+=vec3(.55,.55,.85)*flas*.22;
  o=vec4(c*sahne,1); }`;

@@ -58,6 +58,7 @@ async function ana() {
     const dt = Math.min(Math.max(0, simdi - once) / 1000, 0.05);
     once = simdi;
     try {
+      Kol.oku(dt);
       olaylari_isle();
       oyun.kare(dt);
       M.goster();

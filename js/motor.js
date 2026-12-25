@@ -787,7 +787,7 @@ const int e=${e}; const int tur=${tur}; const int uc=${tur === 7 ? 0 : 1};`);
       gl.uniform1i(p.yer(ad), i);
     });
     const F = { t: this.t, bloom: parla ? bloom * 0.42 : 0, huzme: huzme ? 0.5 : 0, zy: (zemin || H) / H, yansi: this.yansima && A.yansima ? yansi : 0,
-      isi: this.bukul ? isi : 0, renkkay, vinyet, doyum, keskin: A.olcek <= 1 ? 0.12 : 0, bulanik };
+      isi: this.bukul ? isi : 0, renkkay, vinyet, doyum, keskin: A.olcek > 1 ? 0.07 : A.detay ? 0.13 + (1 - this.oran) * 0.12 : 0.1, bulanik };
     for (const k in F) gl.uniform1f(p.yer(k), F[k]);
     const a = new Float32Array(16);
     if (this.bukul) dizi(soklar).slice(0, 4).forEach((q, i) => a.set(q, i * 4));

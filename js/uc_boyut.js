@@ -25,15 +25,19 @@ void main(){
 // karakter, eşya
 const FS_KUKLA = _KESIT + `
 in vec3 N; in vec3 P; in vec3 li; in vec4 rk; in vec3 yp; out vec4 o;
-uniform sampler2D det; uniform vec3 K, ortam, gunr, ton, ek, kenar; uniform float alfa, dok;
+uniform sampler2D det; uniform sampler2DShadow gol; uniform vec4 golp; uniform vec3 K, ortam, gunr, ton, ek, kenar; uniform float alfa, dok, golge, kal;
+float G(vec3 P,float pay){ if(golge<.5||P.y>509.||abs(P.z)>240.) return 1.; float s=(505.-P.y)/(-K.y); vec2 q=vec2(P.x-K.x*s,P.z-K.z*s); vec3 u=vec3((q-golp.xy)*golp.zw,1.-(505.-P.y)/700.-pay);
+ if(u.x<=0.||u.y<=0.||u.x>=1.||u.y>=1.) return 1.; float a=texture(gol,u); if(kal>1.5){ vec2 e=vec2(golp.z,golp.w)*2.2; a=(a+texture(gol,u+vec3(e.x,e.y,0))+texture(gol,u+vec3(-e.x,e.y,0))+texture(gol,u+vec3(e.x,-e.y,0))+texture(gol,u+vec3(-e.x,-e.y,0)))*.2;
+  if(kal>2.5){ e*=1.9; a=a*.55+.1125*(texture(gol,u+vec3(e.x,0,0))+texture(gol,u+vec3(-e.x,0,0))+texture(gol,u+vec3(0,e.y,0))+texture(gol,u+vec3(0,-e.y,0))); } }
+ return mix(1.,a,smoothstep(240.,170.,abs(P.z))); }
 void main(){
  vec3 n=normalize(N); float met=rk.a<.495?min(1.,rk.a/.41):0., isi=rk.a>.5?min(1.,(rk.a-.5)*2.2):0.;
- vec4 d=texture(det,yp.xy*dok+yp.zz*dok*.6); n=normalize(n+vec3((d.gb-.5)*.16*(1.-isi),0.));
+ float g=G(P+n*6.,.011); vec4 d=texture(det,yp.xy*dok+yp.zz*dok*.6); n=normalize(n+vec3((d.gb-.5)*.16*(1.-isi),0.));
  vec3 a=rk.rgb*ton*mix(1.,.90+.20*d.r,1.-isi);
  float nk=dot(n,K), dif=max(0.,(nk+.18)/1.18); vec3 hem=mix(vec3(.30,.27,.31),vec3(.62,.64,.72),.5-.5*n.y);
  vec3 h=normalize(K+vec3(0,0,1)); float nh=max(dot(n,h),0.), kn=1.-max(n.z,0.);
- vec3 r=a*(ortam*(hem+.86*dif)+li);
- r+=(mix(vec3(.10),a*1.25,met)*pow(nh,mix(16.,46.,met))*mix(1.,1.5,met))*ortam;
+ vec3 r=a*(ortam*(hem*mix(.8,1.,g)+.86*dif*mix(.12,1.,g))+li);
+ r+=(mix(vec3(.10),a*1.25,met)*pow(nh,mix(16.,46.,met))*mix(1.,1.5,met))*ortam*mix(.25,1.,g);
  float ay=-reflect(vec3(0,0,-1),n).y; r=mix(r,a*(.28+1.15*smoothstep(-.35,.75,ay)+.35*smoothstep(-.2,-.9,ay))*ortam+a*li,met*.6);
  float ar=pow(kn,2.6); r+=(gunr*.55*max(0.,.35+n.x*.8-n.y*.35)+kenar*.35*max(0.,.5-n.x*.6))*ar;
  r=mix(r,rk.rgb*ton*1.75,isi); r+=ek; o=vec4(r,1.)*alfa; }`;
@@ -41,13 +45,15 @@ void main(){
 // zemin, kaya, ağaç, platform
 const FS_ARENA = _KESIT + `
 in vec3 N; in vec3 P; in vec3 li; in vec4 rk; in vec3 yp; out vec4 o;
-uniform sampler2D det; uniform sampler2DShadow gol; uniform vec3 K, ortam, gunr, sis, ton; uniform vec4 catlak, golp; uniform float t, karo, golge, sisk, kal, flas; uniform vec3 suk;
-float G(){ if(golge<.5||P.y>509.||P.z<-240.) return 1.; float s=(505.-P.y)/(-K.y); vec2 q=vec2(P.x-K.x*s,P.z-K.z*s); vec3 u=vec3((q-golp.xy)*golp.zw,1.-(505.-P.y)/700.-.006);
- if(u.x<=0.||u.y<=0.||u.x>=1.||u.y>=1.) return 1.; float a=texture(gol,u); if(kal>1.5){ vec2 e=vec2(golp.z,golp.w)*2.2; a=(a+texture(gol,u+vec3(e.x,e.y,0))+texture(gol,u+vec3(-e.x,e.y,0))+texture(gol,u+vec3(e.x,-e.y,0))+texture(gol,u+vec3(-e.x,-e.y,0)))*.2; }
+uniform sampler2D det; uniform sampler2DShadow gol; uniform vec3 K, ortam, gunr, sis, ton; uniform vec4 catlak, golp; uniform float t, karo, golge, sisk, kal, flas, acik; uniform vec3 suk;
+float G(vec3 P,float pay){ if(golge<.5||P.y>509.||abs(P.z)>240.) return 1.; float s=(505.-P.y)/(-K.y); vec2 q=vec2(P.x-K.x*s,P.z-K.z*s); vec3 u=vec3((q-golp.xy)*golp.zw,1.-(505.-P.y)/700.-pay);
+ if(u.x<=0.||u.y<=0.||u.x>=1.||u.y>=1.) return 1.; float a=texture(gol,u); if(kal>1.5){ vec2 e=vec2(golp.z,golp.w)*2.2; a=(a+texture(gol,u+vec3(e.x,e.y,0))+texture(gol,u+vec3(-e.x,e.y,0))+texture(gol,u+vec3(e.x,-e.y,0))+texture(gol,u+vec3(-e.x,-e.y,0)))*.2;
+  if(kal>2.5){ e*=1.9; a=a*.55+.1125*(texture(gol,u+vec3(e.x,0,0))+texture(gol,u+vec3(-e.x,0,0))+texture(gol,u+vec3(0,e.y,0))+texture(gol,u+vec3(0,-e.y,0))); } }
  return mix(1.,a,smoothstep(240.,170.,abs(P.z))); }
 void main(){
  vec3 n=normalize(N); float isi=rk.a>.5?min(1.,(rk.a-.5)*2.2):0.; bool su=rk.a>.4&&rk.a<.495, yer=n.y<-.6; vec3 a=rk.rgb*ton, r;
- float uz=clamp(1.-exp((P.z+90.)*sisk),0.,.96), g=G();
+ float uz=clamp(1.-exp((P.z+90.)*sisk),0.,.96), g=G(P,.006);
+ if(kal>.5&&acik>.5){ float b=texture(det,(P.xz+vec2(P.y,0)*.5)*.00034+t*vec2(.0052,.002)).r; g*=mix(1.,.62,smoothstep(.46,.72,b)); uz=min(.96,uz+.34*smoothstep(425.,515.,P.y)*smoothstep(-170.,-620.,P.z)*texture(det,P.xz*vec2(.0007,.0012)+t*vec2(.007,.001)).r); }
  if(su){
   vec2 q=P.xz*vec2(.0021,.0036); vec4 d1=texture(det,q+vec2(t*.011,t*.017)), d2=texture(det,q*1.7-vec2(t*.013,-t*.009)); float h=d1.r+d2.r-1.; vec2 e=d1.gb+d2.gb-1.;
   if(suk.r>.9){ float s=smoothstep(-.12,.22,h+e.x*.4); r=mix(vec3(2.1,.62,.08),vec3(.16,.05,.04),s)+vec3(.5,.12,.02)*(1.-s); }
@@ -56,10 +62,11 @@ void main(){
   vec2 u=yer?P.xz:abs(n.x)>.7?P.zy:P.xy; vec4 d=texture(det,u*.0026), d2=texture(det,u*.00071+.31); float h=d.r*.6+d2.r*.4;
   if(kal>.5){ vec4 d3=texture(det,u*.0107+.17); h=h*.72+d3.r*.28; d.gb=mix(d.gb,d3.gb,.45); }
   vec2 b=(d.gb-.5)*1.5*(1.-isi); n=normalize(n+(yer?vec3(b.x,0,b.y):vec3(b,0)));
-  a*=.42+1.16*h; a*=1.-.35*smoothstep(.62,.95,d.a);
+  a*=.42+1.16*h; a*=1.-.35*smoothstep(.62,.95,d.a); if(!yer) a*=mix(.55,1.,smoothstep(512.,440.,P.y));
   if(karo>0.&&yer){ vec2 q=vec2(P.x/92.,P.z/74.); q.x+=.5*mod(floor(q.y),2.); vec2 f=abs(fract(q)-.5), w=fwidth(q)*1.2+.012; float c=smoothstep(.5,.5-w.x,f.x)*smoothstep(.5,.5-w.y,f.y); a*=mix(.38,.86+.3*fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5),c); }
   float dif=max(0.,(dot(n,K)+.12)/1.12); vec3 hem=mix(vec3(.26,.24,.27),vec3(.60,.63,.72),.5-.5*n.y);
   r=a*(ortam*(hem*mix(.72,1.,g)+.95*dif*g)+li*1.25);
+  if(!yer&&kal>.5) r+=ortam*pow(max(0.,dot(n,normalize(K+vec3(0,0,1.)))),18.)*.13*g*(.4+h);
   if(yer&&kal>.5) r+=gunr*pow(max(0.,dot(n,normalize(K+vec3(0,-.25,.9)))),24.)*.07*g;
   if(catlak.a>0.&&yer){ float s=smoothstep(.62,.93,d2.a)*smoothstep(-900.,-60.,P.z)*catlak.a; r=mix(r,catlak.rgb*(.75+.3*sin(t*1.6+P.x*.011)),s); r+=catlak.rgb*.10*smoothstep(.2,.9,d2.a)*catlak.a; }
   r+=gunr*.22*pow(1.-max(n.z,0.),3.)*(yer?0.:1.); r=mix(r,rk.rgb*(1.45+.25*sin(t*2.+P.x*.02)),isi);
@@ -196,8 +203,8 @@ const U3 = {
 
   /** ortak doku: R yükseklik, GB eğim, A çatlak; kenarları birbirine uyar */
   kur() {
-    const n = 512, h = new Float32Array(n * n), r = new Rastgele(31);
-    for (let o = 0, pay = 0.5, hu = 8; o < 6; o++, pay *= 0.55, hu *= 2) {
+    const n = M.ayar.detay ? 1024 : 512, h = new Float32Array(n * n), r = new Rastgele(31), egim = 900 * n / 512;
+    for (let o = 0, pay = 0.5, hu = 8; o < (n > 512 ? 7 : 6); o++, pay *= 0.55, hu *= 2) {
       const ham = r.randbytes(hu * hu), c = n / hu;
       for (let y = 0; y < n; y++) {
         const j = Math.floor(y / c), fy = y / c - j, sy = fy * fy * (3 - 2 * fy), a = j * hu, b = (j + 1) % hu * hu;
@@ -210,19 +217,19 @@ const U3 = {
     const v = new Uint8Array(n * n * 4);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const i = y * n + x, a = h[y * n + (x + 1) % n] - h[y * n + (x + n - 1) % n], b = h[((y + 1) % n) * n + x] - h[((y + n - 1) % n) * n + x], q = 1 - Math.min(1, Math.abs(h[i] - 0.5) * 17);
-      v[i * 4] = h[i] * 255; v[i * 4 + 1] = sinirla(127.5 - a * 900, 0, 255); v[i * 4 + 2] = sinirla(127.5 - b * 900, 0, 255); v[i * 4 + 3] = q * 255;
+      v[i * 4] = h[i] * 255; v[i * 4 + 1] = sinirla(127.5 - a * egim, 0, 255); v[i * 4 + 2] = sinirla(127.5 - b * egim, 0, 255); v[i * 4 + 3] = q * 255;
     }
     this.det = new Doku({ veri: v, en: n, boy: n }, true);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
     const an = gl.getExtension("EXT_texture_filter_anisotropic");
-    if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+    if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, M.ayar.detay ? 8 : 2);
     this.golge_boy = 0;
     this.hazir = true;
   },
 
   /** ayara göre gölge dokusu */
   golge_kur() {
-    const n = [0, 1024, 1536, 2048][M.ayar.golge ?? 1] || 0;
+    const n = [0, 1024, 2048, 3072][M.ayar.golge ?? 1] || 0;
     if (n === this.golge_boy) return;
     if (this.gol_fbo) { gl.deleteFramebuffer(this.gol_fbo); gl.deleteTexture(this.gol_doku); this.gol_fbo = null; }
     this.golge_boy = n;
@@ -460,6 +467,10 @@ const U3 = {
       gl.uniform3fv(p.yer("K"), ISIK_YON);
       gl.uniform3fv(p.yer("ortam"), S.ortam); gl.uniform3fv(p.yer("gunr"), S.gunr);
       gl.uniform1i(p.yer("det"), 0);
+      if (p === M.p_kukla) {                                // karakterlere düşen gölge
+        gl.uniform1i(p.yer("gol"), 1); gl.uniform1f(p.yer("kal"), Math.min(1, M.ayar.detay)); gl.uniform4fv(p.yer("golp"), this.golp || [0, 0, 1, 1]);
+        gl.uniform1f(p.yer("golge"), S.arena && S.golgeli && this.golge_boy && M.ayar.detay ? 1 : 0);
+      }
     }
     this.isik(S.isiklar, S.gor);
   },
@@ -493,7 +504,7 @@ const U3 = {
     const A = this.arena(e, tur), p = M.p_arena, S = this.S, [, , ufuk, , , gun] = arena_renk(e, tur, S.ozel);
     M.kullan(p);
     gl.uniform3fv(p.yer("sis"), ufuk.map(v => v * S.sahne)); gl.uniform4fv(p.yer("catlak"), A.catlak); gl.uniform3fv(p.yer("suk"), A.suk);
-    gl.uniform1f(p.yer("karo"), A.karo); gl.uniform1f(p.yer("sisk"), A.sisk); gl.uniform1f(p.yer("kal"), M.ayar.detay); gl.uniform1f(p.yer("flas"), flas);
+    gl.uniform1f(p.yer("karo"), A.karo); gl.uniform1f(p.yer("acik"), tur < 5 ? 1 : 0); gl.uniform1f(p.yer("sisk"), A.sisk); gl.uniform1f(p.yer("kal"), M.ayar.detay); gl.uniform1f(p.yer("flas"), flas);
     gl.uniform1f(p.yer("golge"), this.golge_boy && S.golgeli ? 1 : 0); gl.uniform4fv(p.yer("golp"), this.golp || [0, 0, 1, 1]);
     gl.uniform3fv(p.yer("gunr"), gun);
     gl.uniform1i(p.yer("gol"), 1);
@@ -511,8 +522,7 @@ const U3 = {
     }
     for (const r of plat) { const m = this.platform(e, tur, r.w ?? r[2]); ciz(m, r.x ?? r[0], r.y ?? r[1]); if (S.golgeli) this.golgeci.push([m, new Float32Array(KEMIK_SAYI * 12).map((_, i) => [1, 0, 0, r.x ?? r[0], 0, 1, 0, r.y ?? r[1], 0, 0, 1, 0][i % 12])]); }
     if (S.duvar) { const m = this.duvar(e, tur); ciz(m, 0); ciz(m, sag, 0, -1); }
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
-    gl.bindVertexArray(M.vao);
+    gl.bindVertexArray(M.vao);                              // gölge dokusu 1. birimde kalır: karakterler de okur, sahne_bitir bırakır
     gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND);
   },
 
@@ -608,13 +618,13 @@ function arena_kur(e, tur) {
   const kaya = (o, x, z, b, c = tas, t = r.randint(1, 9999)) => { o.renk(c.map(v => v * r.uniform(0.85, 1.12)), 0); o.kaya(x, yuk(x, z) - b * 0.32, z, b * r.uniform(0.8, 1.35), b * r.uniform(0.6, 1), b * r.uniform(0.7, 1.1), t, b > 40 ? 9 : 7, 0.3); };
   const cam = (o, x, z, h, kar) => {
     const y = yuk(x, z); o.renk([92, 64, 46], 0); o.koni(x, y + 6, z, y - h * 0.3, h * 0.05, h * 0.03, 6);
-    for (let i = 0; i < 5; i++) { const a = y - h * (0.14 + i * 0.17), w = h * (0.25 - i * 0.043); o.flex = (_, q) => sinirla((y - q) / h, 0, 1) * 0.3; o.renk(kar ? karistir([64, 104, 104], [196, 212, 228], 0.3 + i * 0.11) : [42 + i * 7, 96 + i * 11, 58 + i * 3], 0); o.koni(x, a, z, a - h * 0.27, w * r.uniform(0.92, 1.08), 0.5, 8, r.uniform(-2, 2)); o.flex = null; }
+    for (let i = 0; i < 5; i++) { const a = y - h * (0.14 + i * 0.17), w = h * (0.25 - i * 0.043); o.flex = (_, q) => sinirla((y - q) / h, 0, 1) * 0.3; o.renk(kar ? karistir([64, 104, 104], [196, 212, 228], 0.3 + i * 0.11) : [42 + i * 7, 96 + i * 11, 58 + i * 3], 0); const W_ = w * r.uniform(0.92, 1.08); o.koni(x, a, z, a - h * 0.27, W_ * (M.ayar.detay ? 0.9 : 1), 0.5, 8, r.uniform(-2, 2)); if (M.ayar.detay) o.igne(x, a, z, a - h * 0.27, W_, z > -420 ? 17 : 11, i + Math.round(Math.abs(x))); o.flex = null; }
   };
   const agac = (o, x, z, h, c = [86, 144, 62]) => {
     const y = yuk(x, z), ex = r.uniform(-0.1, 0.1) * h; o.renk([104, 78, 56], 0);
     o.koni(x, y + 6, z, y - h * 0.58, h * 0.06, h * 0.035, 7, ex); o.kapsul([x + ex * 0.6, y - h * 0.4, z], [x + h * 0.17, y - h * 0.62, z + 8], h * 0.025, h * 0.015, 5); o.kapsul([x + ex * 0.6, y - h * 0.38, z], [x - h * 0.17, y - h * 0.58, z - 6], h * 0.025, h * 0.015, 5);
     o.flex = (_, q) => sinirla((y - q) / h, 0, 1) * 0.26;
-    for (const [dx, dy, dz, s] of [[0, 0.8, 0, 0.27], [0.19, 0.67, 0.07, 0.2], [-0.2, 0.65, -0.05, 0.21], [0.06, 0.62, 0.16, 0.19], [-0.07, 0.94, 0.03, 0.16]]) { o.renk(c.map(v => v * (0.7 + dy * 0.42) * r.uniform(0.92, 1.08)), 0); o.kaya(x + ex + dx * h, y - dy * h, z + dz * h, s * h, s * h * 0.8, s * h, r.randint(1, 9999), 7, 0.22); }
+    for (const [dx, dy, dz, s] of [[0, 0.8, 0, 0.27], [0.19, 0.67, 0.07, 0.2], [-0.2, 0.65, -0.05, 0.21], [0.06, 0.62, 0.16, 0.19], [-0.07, 0.94, 0.03, 0.16]]) { o.renk(c.map(v => v * (0.7 + dy * 0.42) * r.uniform(0.92, 1.08)), 0); const t = r.randint(1, 9999); if (M.ayar.detay) o.yaprak(x + ex + dx * h, y - dy * h, z + dz * h, s * h, s * h * 0.8, s * h, z > -420 ? 110 : 60, h * (z > -420 ? 0.05 : 0.066), t); else o.kaya(x + ex + dx * h, y - dy * h, z + dz * h, s * h, s * h * 0.8, s * h, t, 7, 0.22); }
     o.flex = null;
   };
   const dikit = (o, x, z, h, c = tas) => { o.renk(c.map(v => v * r.uniform(0.8, 1.05)), 0); const w = h * r.uniform(0.14, 0.22); o.yuzey(7, 5, (u, v) => { const a = u * TAU, q = Math.round(v * 5), g = [1.25, 0.95, 0.8, 0.55, 0.32, 0.02][q] * w * (1 + 0.28 * Math.sin(a * 3 + q * 2.1 + x)); return [x + Math.cos(a) * g + v * h * 0.08 * Math.sin(x), yuk(x, z) + 8 - v * h, z + Math.sin(a) * g]; }); };
@@ -678,23 +688,28 @@ function platform_orgu(o, e, tur, en) {
   if (T === 5) {
     o.renk(tas, 0); o.kutu3(0, 0, -54, en, 14, 34); o.renk(tas.map(v => v * 0.85), 0); o.kutu3(8, 14, -46, en - 8, 24, 27);
     o.renk([225, 180, 90], METAL); o.kutu3(-1, 5, 33, en + 1, 9, 36);
-    o.renk(tas.map(v => v * 0.75), 0); for (const x of [0.25, 0.75]) o.koni(en * x, 24, -8, 58, 20, 3, 8);
+    o.renk(tas.map(v => v * 0.75), 0); for (const x of [0.25, 0.75]) o.kutu3(en * x - 20, 23, -30, en * x + 20, 28, 14);
     return;
   }
   const f = Array.from({ length: 80 }, () => r.uniform(0.78, 1.15));
   o.renk(tas, 0);
   o.yuzey(20, 5, (u, v) => {                                // gövde: aşağı doğru daralan kaya
-    const a = u * TAU, q = Math.round(v * 5), g = [1, 1.0, 0.9, 0.66, 0.36, 0.02][q], c = Math.cos(a), s = Math.sin(a), k = q ? f[(Math.round(u * 20) % 20) + (q - 1) * 16] : 1;
-    return [en / 2 + Math.sign(c) * Math.abs(c) ** 0.45 * en / 2 * g * (q > 1 ? k : 1), [1, 10, 20, 34, 48, 58][q] * (q > 1 ? k : 1), -10 + Math.sign(s) * Math.abs(s) ** 0.6 * 44 * g * (q > 1 ? k : 1)];
+    const a = u * TAU, q = Math.round(v * 5), g = [1, 1.0, 0.95, 0.8, 0.55, 0.02][q], c = Math.cos(a), s = Math.sin(a), k = q ? f[(Math.round(u * 20) % 20) + (q - 1) * 16] : 1;
+    return [en / 2 + Math.sign(c) * Math.abs(c) ** 0.45 * en / 2 * g * (q > 1 ? k : 1), [1, 6, 12, 18, 23, 26][q] * (q > 1 && q < 5 ? Math.min(k, 1.05) : 1), -10 + Math.sign(s) * Math.abs(s) ** 0.6 * 44 * g * (q > 1 ? k : 1)];
   }, true, (u, v) => v < 0.25 ? tas : tas.map(q => q * (1 - v * 0.45)));
   const ust = o.p.length / 3, n = 14;                       // düz üst yüz
   o.renk(e === 3 || e === 4 ? yer.map(v => Math.min(255, v * 1.06)) : tas.map(v => v * 1.12), 0);
   o.nokta(en / 2, 0, -10, 0, -1, 0);
   for (let i = 0; i <= n * 2; i++) { const a = i / n / 2 * TAU, c = Math.cos(a), s = Math.sin(a); o.nokta(en / 2 + Math.sign(c) * Math.abs(c) ** 0.45 * en / 2, 0, -10 + Math.sign(s) * Math.abs(s) ** 0.6 * 44, 0, -1, 0); if (i) o.i.push(ust, ust + i, ust + i + 1); }
   if (e === 3 || e === 4) for (let i = 0; i < en / 7; i++) {  // sarkan çim / kar
-    const x = r.uniform(4, en - 4), w = r.uniform(4, 9); o.renk(yer.map(v => Math.min(255, v * r.uniform(0.9, 1.12))), 0); o.elipsoid(x, 2, 29, w, e === 4 ? r.uniform(4, 9) : r.uniform(3, 7), 6, 7);
+    const x = r.uniform(4, en - 4), w = r.uniform(4, 9); o.renk(yer.map(v => Math.min(255, v * r.uniform(0.9, 1.12))), 0); o.elipsoid(x, 2, 29, w, e === 4 ? r.uniform(4, 9) : r.uniform(2, 4), 6, 7);
   }
-  if (e === 0 || e === 5 || T === 6) for (let i = 0; i < 3; i++) { const x = en * (0.25 + i * 0.25); o.renk(e === 0 && !T ? [255, 120, 40] : [150, 130, 255], 190); o.kapsul([x, 12, 32], [x + r.uniform(-12, 12), 27, 28], 1.7, 0.8, 5); }
+  if (e === 3 && M.ayar.detay) for (let i = 0; i < en * 1.1; i++) {  // çim telleri
+    const x = r.uniform(3, en - 3), on = i % 3 > 0, z = on ? r.uniform(24, 34) : r.uniform(-30, 20), h = r.uniform(5, 11), y = on && i % 2 ? h * 0.9 : -h, k = r.uniform(-4, 4);
+    o.renk([104, 172, 74].map(v => v * r.uniform(0.7, 1.15)), 0);
+    const a = o.nokta(x - 1.6, 1, z, 0, -0.8, 0.6), b = o.nokta(x + 1.6, 1, z, 0, -0.8, 0.6), c = o.nokta(x + k, y, z + (on ? 4 : 0), 0, -0.6, 0.8); o.i.push(a, b, c);
+  }
+  if (e === 0 || e === 5 || T === 6) for (let i = 0; i < 3; i++) { const x = en * (0.25 + i * 0.25); o.renk(e === 0 && !T ? [255, 120, 40] : [150, 130, 255], 190); o.kapsul([x, 12, 32], [x + r.uniform(-12, 12), 22, 29], 1.7, 0.8, 5); }
 }
 
 /** iki yandaki taş duvar (sol taraf için; sağ taraf aynalanır) */

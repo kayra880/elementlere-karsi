@@ -42,9 +42,9 @@ const TEMA = [
 ];
 const KALITE = [
   ["Düşük", {golge: 0, olcek: 0.75, arka: 0.45, msaa: 0, sprite: 1.3, bloom: 1, huzme: 0, yansima: 0, detay: 0, parca: 0.45}],
-  ["Orta", {golge: 1, olcek: 1.0, arka: 0.5, msaa: 2, sprite: 2.0, bloom: 1, huzme: 1, yansima: 1, detay: 1, parca: 0.8}],
-  ["Yüksek", {golge: 2, olcek: 1.0, arka: 0.7, msaa: 4, sprite: 2.6, bloom: 1, huzme: 1, yansima: 1, detay: 2, parca: 1.0}],
-  ["Ultra", {golge: 3, olcek: 1.25, arka: 1.0, msaa: 2, sprite: 3.2, bloom: 1, huzme: 1, yansima: 1, detay: 2, parca: 1.3}],
+  ["Orta", {golge: 1, olcek: 1.0, arka: 0.6, msaa: 2, sprite: 2.0, bloom: 1, huzme: 1, yansima: 1, detay: 1, parca: 0.8}],
+  ["Yüksek", {golge: 2, olcek: 1.0, arka: 0.85, msaa: 4, sprite: 2.6, bloom: 1, huzme: 1, yansima: 1, detay: 2, parca: 1.0}],
+  ["Ultra", {golge: 3, olcek: 1.25, arka: 1.1, msaa: 4, sprite: 3.2, bloom: 1, huzme: 1, yansima: 1, detay: 3, parca: 1.3}],
 ];
 
 function panel(r, rk = [18, 14, 36], alfa = 205, kenar = null, yuvarlak = 12, kalin = 2, s = null) {
@@ -415,8 +415,9 @@ const AYAK = 0.433;  // sprite ortasından ayağa uzaklık (boyun oranı)
 const KAHRAMAN_BOY = 108;
 const KAHRAMAN_AYAK = KAHRAMAN_BOY * AYAK;
 const ADIM = 1 / 120;  // en uzun fizik adımı
+const EN_YUKARI = 186;  // itilen zemin en çok buraya çıkar
 
-/** yürüyen / zıplayan / uçan gövde: hızlanma, sürtünme, yerçekimi, zemin ve tek yönlü platform */
+/** yürüyen / zıplayan / uçan gövde: hızlanma, sürtünme, yerçekimi ve zemin (havadaki zeminler: Fizik._zeminler) */
 class Karakter {
   constructor(...a) {
     this.kur_(...a);
@@ -426,7 +427,9 @@ class Karakter {
     this.x = x; this.ay = ayak; this.vx = 0.0; this.vy = 0.0; this.hw = hw;
     this.ucan = ucan; this.platform = platform;
     this.istek = 0.0; this.ivme = 3400; this.cekim = 1.0;
-    this.yerde = false; this.birak = 0; this.inis = 0; this.don = false; this.serbest = false;
+    this.yerde = false; this.inis = 0; this.don = false; this.serbest = false;
+    this.boyu = 92;  // ayaktan başa çarpışma boyu
+    this.ustunde = null; this.once_x = x; this.once_ay = ayak; this.carpti = false;
     this.kenar = 6;  // yan duvara en fazla bu kadar yaklasir
     this.sag = W;  // dünyanın sağ sınırı (bölüm sonunda yol açılınca büyür)
   }
@@ -446,27 +449,62 @@ class Karakter {
     if (!this.ucan) {
       this.vy = Math.min(1500, this.vy + YERCEKIMI * this.cekim * (this.vy > 0 ? 1.25 : 1) * dt);
     }
-    let once = this.once_ay = this.ay;
+    this.once_ay = this.ay; this.once_x = this.x;
     this.x = sinirla(this.x + this.vx * dt, this.hw + this.kenar, this.sag - this.hw - this.kenar);
     this.ay += this.vy * dt;
     if (this.ay < TAVAN && this.vy < 0) {  // ekranın üstünden çıkılmaz
       this.ay = Math.max(this.ay, TAVAN - 40); this.vy = this.vy * 0.8;
     }
-    this.birak -= dt;
-    this.yerde = false;
-    if (this.vy >= 0) {
-      if (this.platform && this.birak <= 0 && !this.ucan) {
-        for (const p of platformlar) {
-          if (p.left - this.hw * 0.5 < this.x && this.x < p.right + this.hw * 0.5 && (once <= p.top + 1 && p.top + 1 <= this.ay + 1)) {
-            this._kon(p.top);
-            break;
-          }
-        }
+    this.yerde = false; this.tasiyan = this.vy >= 0 ? this.ustunde : null; this.ustunde = null;
+    if (this.vy >= 0 && this.ay >= ZEMIN) {
+      this._kon(ZEMIN);
+    }
+  }
+
+  /** havadaki katı zemin: üstüne basılır, altına ve yanına çarpılır. once: zeminin bu adımdan önceki yeri */
+  zemin_carp(p, once, dt) {
+    let sol = p.x - this.hw, sag = p.x + p.w + this.hw, ust = p.y, alt = p.y + p.h, bas = this.ay - this.boyu;
+    if (this.don || this.x <= sol || this.x >= sag || this.ay < ust || bas >= alt) {
+      return;
+    }
+    let orta = p.x + p.w / 2, kon = () => { this._kon(ust); this.ustunde = p; };
+    if (this.once_ay <= once + 2) {  // yukarıdan geldi
+      if (this.vy >= 0 || this.ay > ust + 2) {
+        if (this.x > sol + this.hw * 0.5 && this.x < sag - this.hw * 0.5 || this.istek * (orta - this.x) > 0) kon();
+        else this.x += (this.x < p.x ? -1 : 1) * Math.min(3, this.hw);
       }
-      if (this.ay >= ZEMIN) {
-        this._kon(ZEMIN);
+      return;
+    }
+    let ic = Math.min(this.x - sol, sag - this.x), yan = this.x - sol < sag - this.x ? -1 : 1;
+    if (this.once_ay - this.boyu >= once + p.h - 2) {  // alttan geldi: kafasını vurur
+      if (this.platform && ic < 9) {                   // kenara değdiyse sıyrılıp geçer
+        this.x += yan * ic;
+        return;
+      }
+      if (alt + this.boyu <= ZEMIN) {
+        this.ay = alt + this.boyu;
+        if (this.vy < 0) { this.vy = 0; this.carpti = true; }
+        return;
       }
     }
+    if (this.platform) {
+      if (this.ay - ust < 20 && this.vy > -260 && this.istek * yan < 0) {  // ayağı kenara yetişti: üstüne çıkar
+        kon(); this.x = sinirla(this.x, sol + this.hw * 0.5 + 1, sag - this.hw * 0.5 - 1);
+        return;
+      }
+      if (ic > 30) {                                   // ışınlanıp içine düştü: en yakın boş yere
+        let yukari = this.ay - ust, asagi = alt - bas;
+        if (yukari < Math.max(asagi, 60) || alt + this.boyu > ZEMIN) { this.ay = ust; this.vy = Math.min(0, this.vy); } else { this.ay += asagi; this.vy = Math.max(0, this.vy); }
+        return;
+      }
+    } else if (this.ucan) {                            // uçan boss kenarından dolanır
+      let yukari = this.ay - this.boyu / 2 < p.y + p.h / 2 || alt + this.boyu > ZEMIN - 6;
+      if (yukari && this.ay - ust < 14) { this.ay = ust; this.vy = Math.min(0, this.vy); return; }
+      if (!yukari && alt - bas < 14) { this.ay = alt + this.boyu; this.vy = Math.max(0, this.vy); return; }
+      this.ay += (yukari ? -420 : 420) * dt;
+    }
+    this.x += yan * (this.platform ? ic : Math.min(ic, 14));
+    if (this.vx * yan < 0) { this.vx = 0; this.carpti = true; }
   }
 
   _kon(y) {
@@ -512,6 +550,13 @@ class Cisim {
     for (const p of platformlar) {
       if (p.left < this.x && this.x < p.right && this.y <= p.top) {
         alt = Math.min(alt, p.top);
+      } else if (this.y > p.top && this.y - this.r < p.bottom && this.x + this.r > p.left && this.x - this.r < p.right) {  // altına / yanına çarptı
+        if (this.y > p.bottom || p.left < this.x && this.x < p.right) {
+          this.y = Math.max(this.y, Math.min(p.bottom + this.r, this.y + 6)); this.vy = Math.abs(this.vy) * 0.3;
+        } else {
+          let yan = this.x < p.centerx ? -1 : 1;
+          this.x += yan * 3; this.vx = yan * Math.abs(this.vx) * 0.4;
+        }
       }
     }
     this.vy += YERCEKIMI * dt;
@@ -573,11 +618,45 @@ class Fizik {
         c.adim(k, this.platformlar);
       }
       this._carpis();
+      this._zeminler(k);
     }
     for (const c of this.cisimler) {
       c.omur -= dt;
     }
     this.cisimler = this.cisimler.filter(c => c.omur > 0);
+  }
+
+  /** havadaki zeminler katıdır; altından geçen iri boss onu yukarı iter, sonra yerine iner */
+  _zeminler(dt) {
+    for (const p of this.platformlar) {
+      p.ev ??= p.y;
+      let once = p.y, hedef = p.ev, zorla = 999, orta = p.x + p.w / 2;
+      const it = (x, hw, bas, yakin) => {
+        let u = Math.abs(x - orta) - p.w / 2 - hw;
+        if (u < yakin) hedef = Math.min(hedef, bas - p.h - 3);
+        if (u < 0) zorla = Math.min(zorla, bas - p.h);
+      };
+      for (const k of this.karakterler) {
+        if (!k.platform && k.ay > once + p.h && (k.yerde && k.ay >= ZEMIN - 1 || k.once_ay - k.boyu >= once + p.h - 3)) it(k.x, k.hw, k.ay - k.boyu, k.yerde ? 70 : 0);
+      }
+      for (const q of this.yatan || []) {  // devrilen boss
+        let a = radyan(q.aci), uc = -q.yon * Math.sin(a) * q.boy * 0.9, boy = Math.max(q.boy * 0.9 * Math.cos(a), q.hw * 2 * Math.sin(a));
+        if (q.ay > once + p.h) it(q.x + uc / 2, Math.abs(uc) / 2 + q.hw * Math.cos(a), q.ay - boy, 40);
+      }
+      hedef = Math.max(hedef, EN_YUKARI); zorla = Math.max(zorla, EN_YUKARI);
+      let y = once + sinirla((hedef - once) * Math.min(1, 14 * dt), -620 * dt, 170 * dt);
+      if (Math.abs(hedef - y) < 0.05) y = hedef;
+      p.y = Math.min(y, Math.max(zorla, once - 1500 * dt));
+      let d = p.y - once;
+      if (d) {  // üstündekileri de taşır
+        for (const c of this.cisimler) if (p.x < c.x && c.x < p.x + p.w && c.y < once && c.y + c.boy / 2 > once - 5) c.y += d;
+        for (const q of this.ganimet || []) if (p.x < q.x && q.x < p.x + p.w && q.y < once && q.y > once - 19) q.y += d;
+      }
+      for (const k of this.karakterler) {
+        if (d && k.tasiyan === p) k.ay = p.y;
+        k.zemin_carp(p, once, dt);
+      }
+    }
   }
 
   _carpis() {
@@ -2071,7 +2150,7 @@ class Ok extends Yet {
         d.mermi_sil(((m) => uzunluk(m.x - o[0], m.y - o[1]) < r + 10));
       }
     }
-    this.oklar = this.oklar.filter(o => -150 < o[0] && o[0] < d.W + 150 && (-150 < o[1] && o[1] < d.H + 150) && o[3] < 2.6);
+    this.oklar = this.oklar.filter(o => -150 < o[0] && o[0] < Math.max(d.W, d.kx + W) + 150 && (-150 < o[1] && o[1] < d.H + 150) && o[3] < 2.6);
     this.bitti = this.atilan >= this.n && !(this.oklar.length > 0);
   }
 
@@ -3794,12 +3873,12 @@ function mermi_ciz(o, s) {
 const YER = [[74, 50, 48], [70, 92, 104], [124, 90, 58], [92, 112, 74], [150, 184, 206], [78, 74, 98]];
 const ORTAM = [[178, 150, 150], [150, 168, 190], [190, 172, 156], [182, 192, 192], [160, 176, 200], [142, 138, 178]];
 const PLATFORM = [
-  [[105, 392, 170], [725, 392, 170], [415, 300, 170]],
-  [[60, 388, 170], [415, 388, 170], [770, 388, 170]],
-  [[200, 392, 190], [610, 392, 190]],
-  [[90, 396, 150], [330, 310, 150], [520, 310, 150], [760, 396, 150]],
-  [[150, 390, 180], [670, 390, 180], [410, 296, 180]],
-  [[80, 384, 160], [420, 384, 160], [760, 384, 160]],
+  [[105, 378, 170], [725, 378, 170], [415, 292, 170]],
+  [[95, 378, 170], [415, 378, 170], [735, 378, 170]],
+  [[200, 378, 190], [610, 378, 190]],
+  [[90, 378, 150], [325, 296, 150], [525, 296, 150], [760, 378, 150]],
+  [[150, 378, 180], [670, 378, 180], [410, 290, 180]],
+  [[95, 378, 160], [420, 378, 160], [745, 378, 160]],
 ];
 
 function platformlar(e) {
@@ -4187,7 +4266,8 @@ class Oyun {
     this.hizli_t = 0; this.acilis = 0.7; this.kasa_t = 12; this.ana_boss = nolar[0];
     this.dunya_en = Cisim.SAG = W;
     this.fizik = new Fizik(platformlar(this.fon_e));
-    this.govde = new Karakter(150, ZEMIN, 13);
+    let bas_x = Math.min(150, ...this.fizik.platformlar.map(p => p.left - 45));  // üstü açık yerde başlar
+    this.govde = new Karakter(bas_x, ZEMIN, 13);
     this.fizik.karakterler.push(this.govde);
     this.boslar = [];
     for (const [k, n] of sirali(nolar)) {
@@ -4201,10 +4281,11 @@ class Oyun {
       }
       let [hw, hh, oy] = govde_olcusu(n, boy);
       let g = new Karakter(x, ucan ? 250 + boy * AYAK : ZEMIN, hw, ucan, false);
-      g.ivme = 2600;
+      g.ivme = 2600; g.boyu = boy * AYAK - oy + hh;
       this.fizik.karakterler.push(g);
       this.boslar.push({n: n, can: hp, maks: hp, x: x, y: g.ay - boy * AYAK, x0: x, y0: 190 + k * 12, r: Math.trunc(boy * 0.25), boy: boy, renk: bb.renk, hw: hw, hh: hh, oy: oy, g: g, ucan: ucan, plan: null, ofke: false, hedef: x, hedef_t: 0, zip_t: 2.0, ek_t: 0, yon: -1, adim: 0.0, lvl: n >= 30 ? 10 : 1 + Math.floor(n / 3), sira: saldiri_sirasi(n), i: 0, bekle: 1.0 + (ex ? Math.random() * 4 : 0), poz: 0, sersem: 0, vuruldu: 0, hareket: HAREKET[n < 30 ? mod(n, 5) : mod(n - 30, 5)], faz: k * 1.7, isinla: 2.5, ikinci: 4.0});
     }
+    this.fizik.yatan = this.yatan; this.fizik.ganimet = this.ganimet;
     this.d = new Dunya();
     this.d.fizik = this.fizik; this.d.dusmanlar = this.boslar;
     this.d.ses = this.ses; this.d.sayi_goster = this.sayilar_acik;
@@ -4212,7 +4293,7 @@ class Oyun {
     for (let i = 0; i < 3; i++) {  // itilebilen, siper olan, kırılan kasalar
       this.kasa_koy(300 + i * 130 + rast.randint(-30, 30));
     }
-    this.x = 150; this.y = ZEMIN - KAHRAMAN_AYAK; this.t = 0; this.koru = 0; this.hedef = null;
+    this.x = bas_x; this.y = ZEMIN - KAHRAMAN_AYAK; this.t = 0; this.koru = 0; this.hedef = null;
     this.hareket_sifirla();
     this.super_t = this.roket_t = this.siyril_t = 0;
     this.siyril = 0; this.atil_bekle = 0; this.zipla_iste = 0; this.kenar_t = 0; this.ucus = 1.6; this.temas_t = 0;
@@ -4427,8 +4508,9 @@ class Oyun {
       }
     }
     if (i === 13) {
-      let hedef = this.boslar.length > 0 ? this.boslar[0] : null;
+      let hedef = null;
       for (const m of d.mermiler) {
+        hedef = this.boslar.length ? en_kucuk(this.boslar, b => uzunluk(b.x - m.x, b.y - m.y), undefined) : null;
         if (dolu(hedef)) {
           this.atis_et(m.x, m.y, Math.atan2(hedef.y - m.y, hedef.x - m.x), 30 * k, 700, true, 7, undefined, true);
         }
@@ -4683,9 +4765,6 @@ class Oyun {
       if (g.yerde) {
         this.ucus = Math.min(1.6, this.ucus + dt * 1.8);
         this.hava_zip = 1;
-      }
-      if (asagi && g.yerde && g.ay < ZEMIN - 2) {  // platformdan aşağı in
-        g.birak = 0.16; g.yerde = false; this.kenar_t = 0;
       }
       if (this.zipla_iste > 0 && this.kenar_t > 0) {
         if (this.kay_t > 0) {
@@ -5146,7 +5225,7 @@ class Oyun {
 
   k_roket() {
     let a = this.nisan(), g = this.govde;
-    this.roket_t = 0.42; this.roket_a = a; this.roket_v = new Set();
+    g.carpti = false; this.roket_t = 0.42; this.roket_a = a; this.roket_v = new Set();
     this.takla_t = 0; this.kac_t = 0.3;
     g.serbest = true; g.cekim = 0;
     this.hamle_yap(37, 0.42);
@@ -5163,7 +5242,7 @@ class Oyun {
         vurdu = true;
       }
     }
-    if (vurdu || this.roket_t <= 0 || g.yerde && this.roket_a > 0) {
+    if (vurdu || this.roket_t <= 0 || g.carpti || g.yerde && this.roket_a > 0) {
       this.roket_t = 0; g.serbest = false; g.cekim = 1;
       if (vurdu) {
         this.cevre(46, 96, [255, 190, 90], 300);
@@ -5264,7 +5343,7 @@ class Oyun {
       if (g.inis) {
         if (g.inis > 500) {
           this.d.salla = Math.max(this.d.salla, 0.18);
-          this.d.patla(b.x, ZEMIN - 4, [170, 160, 160], 14, 260, 7, 300, 0.5);
+          this.d.patla(b.x, g.ay - 4, [170, 160, 160], 14, 260, 7, 300, 0.5);
           efekt_sesi("inis", this.ses);
         }
         g.inis = 0;
@@ -5293,10 +5372,11 @@ class Oyun {
         efekt_sesi("zipla", this.ses);
       } else if (g.yerde) {
         g.serbest = false; g.vx = 0; b.plan = null;
-        new Saldiri(this, b, no).sok(b.x, 1 + (b.lvl > 4) + b.ofke);
+        if (g.ustunde) new Saldiri(this, b, no).halka();
+        else new Saldiri(this, b, no).sok(b.x, 1 + (b.lvl > 4) + b.ofke);
         this.d.salla = Math.max(this.d.salla, 0.4);
-        this.d.patla(b.x, ZEMIN - 5, b.renk, 34, 420, 9, 700);
-        this.fizik.moloz(b.x, ZEMIN - 8, 9, YER[this.fon_e], 480, 12);
+        this.d.patla(b.x, g.ay - 5, b.renk, 34, 420, 9, 700);
+        this.fizik.moloz(b.x, g.ay - 8, 9, YER[this.fon_e], 480, 12);
         efekt_sesi("patla", this.ses);
       }
     } else {
@@ -6072,7 +6152,7 @@ class Oyun {
     }
     if (this.t < 6 && this.durum === "oyun") {
       let T_ = (e) => Kumanda.ad(e);
-      let ipucu = this.kontrol === "wasd" || Kol.aktif ? `Kutuları kır: can, güç ya da BOMBA!  ·  ${T_("sol")}/${T_("sag")}: yürü  ·  ${T_("zipla")}: zıpla${this.ucabilir() ? " (basılı tut: uç)" : ""}  ·  ${T_("asagi")}: platformdan in  ·  ${T_("egil")}: eğil  ·  ${T_("siyril")}: sıyrıl  ·  ${T_("yumruk")}: yumruk  ·  ${T_("tekme")}: tekme  ·  ${T_("ates")}: ateş  ·  ${T_("guc")}: güç` : "Sağ tık: yürü (yukarısına tıkla: zıpla)  ·  Sol tık: ateş  ·  Tekerlek: yetenek seç  ·  Orta tık: kullan";
+      let ipucu = this.kontrol === "wasd" || Kol.aktif ? `Kutuları kır: can, güç ya da BOMBA!  ·  ${T_("sol")}/${T_("sag")}: yürü  ·  ${T_("zipla")}: zıpla${this.ucabilir() ? " (basılı tut: uç)" : ""}  ·  ${T_("asagi")}: hızlı düş  ·  ${T_("egil")}: eğil  ·  ${T_("siyril")}: sıyrıl  ·  ${T_("yumruk")}: yumruk  ·  ${T_("tekme")}: tekme  ·  ${T_("ates")}: ateş  ·  ${T_("guc")}: güç` : "Sağ tık: yürü (yukarısına tıkla: zıpla)  ·  Sol tık: ateş  ·  Tekerlek: yetenek seç  ·  Orta tık: kullan";
       panel([120, 82, 760, 26], undefined, 190, undefined, undefined, undefined, s);
       yaz(ipucu, 500, 95, [230, 230, 255], 14, undefined, undefined, 745, undefined, s);
     }
@@ -6504,6 +6584,12 @@ class Oyun {
           break;
         }
       }
+      for (const p of this.fizik.platformlar) {
+        if (q.y > p.top - r + 1 && q.y - r < p.bottom && q.x + r > p.left && q.x - r < p.right) {
+          if (once - r >= p.bottom - 3) { q.y = p.bottom + r; q.vy = Math.max(0, q.vy); }
+          else { let yan = q.x < p.centerx ? -1 : 1; q.x += yan * 4; q.vx = yan * Math.abs(q.vx); }
+        }
+      }
       if (q.tur === "bomba") {
         q.fitil -= dt;
         if (q.fitil <= 0) {
@@ -6578,8 +6664,15 @@ class Oyun {
       q.t += dt;
       if (!q.yerde) {
         q.vy += YERCEKIMI * 0.8 * dt;
+        let once = q.ay;
         q.ay += q.vy * dt;
         q.x = sinirla(q.x + q.vx * dt, q.boy * 0.78, W - q.boy * 0.78);
+        for (const p of this.fizik.platformlar) {
+          if (q.vy > 0 && p.left < q.x && q.x < p.right && once <= p.top + 3 && q.ay >= p.top) {
+            let yan = (q.x < p.centerx ? p.left > q.boy * 0.8 : p.right > W - q.boy * 0.8) ? -1 : 1;
+            q.ay = p.top; q.vy = 0; q.vx = yan * 260;
+          }
+        }
         q.w = Math.min(q.w + 330 * dt, 420);
         q.aci = Math.min(82, q.aci + q.w * dt);
         if (q.ay >= ZEMIN && q.vy > 0) {
@@ -6629,7 +6722,7 @@ class Oyun {
       this.kasa_koy(x);
       x += r.randint(230, 330);
     }
-    this.fizik.platformlar.push(new Rect(1240, 396, 170, 24), new Rect(1560, 330, 170, 24));
+    this.fizik.platformlar.push(new Rect(1240, 378, 170, 24), new Rect(1560, 330, 170, 24));
     this.kasa_koy(1645, 330 - 24);
     efekt_sesi("kazan", this.ses);
   }
@@ -7445,7 +7538,7 @@ class Menuler extends Oyun {
     }
     this.baslik_yaz("KONTROLLER", 34, 34);
     let T_ = (...e) => e.map(k => Kumanda.ad(k)).join(" / ");
-    let kartlar = [["wasd", "KLAVYE + FARE  /  OYUN KOLU", [[T_("sol", "sag"), `yürü  ·  ${T_("asagi")}: platformdan in`], [T_("zipla"), "zıpla (kanatlılar: basılı tut, uç)"], [(Kol.aktif ? "Sağ çubuk + " : "Fare + ") + T_("ates"), "nişan al, ateş et"], [T_("y1", "y2", "y3", "y4"), "yetenek kullan (sonuncusu ulti)"], [Kumanda.ad("guc", true), "karakter gücü"], [T_("egil", "siyril"), "eğil, kay  /  sıyrıl"], [T_("yumruk", "tekme"), "yumruk / tekme (kombolara bak!)"]]], ["fare", "SADECE FARE", [["Sağ tık", "oraya yürü (basılı tut: takip)"], ["Yukarıya sağ tık", "zıpla (kanatlılar uçar)"], ["Sol tık basılı", "imlece ateş et"], ["Tekerlek", "yetenek / güç seç"], ["Orta tık", "seçileni kullan"], ["Alttaki kutu", "tıkla: onu seç"], ["Üstteki düğme", "duraklat"]]]];
+    let kartlar = [["wasd", "KLAVYE + FARE  /  OYUN KOLU", [[T_("sol", "sag"), `yürü  ·  ${T_("asagi")}: hızlı düş`], [T_("zipla"), "zıpla (kanatlılar: basılı tut, uç)"], [(Kol.aktif ? "Sağ çubuk + " : "Fare + ") + T_("ates"), "nişan al, ateş et"], [T_("y1", "y2", "y3", "y4"), "yetenek kullan (sonuncusu ulti)"], [Kumanda.ad("guc", true), "karakter gücü"], [T_("egil", "siyril"), "eğil, kay  /  sıyrıl"], [T_("yumruk", "tekme"), "yumruk / tekme (kombolara bak!)"]]], ["fare", "SADECE FARE", [["Sağ tık", "oraya yürü (basılı tut: takip)"], ["Yukarıya sağ tık", "zıpla (kanatlılar uçar)"], ["Sol tık basılı", "imlece ateş et"], ["Tekerlek", "yetenek / güç seç"], ["Orta tık", "seçileni kullan"], ["Alttaki kutu", "tıkla: onu seç"], ["Üstteki düğme", "duraklat"]]]];
     for (const [i, [kod, ad, satirlar]] of sirali(kartlar)) {
       let r = new Rect(22 + i * 486, 76, 470, 460);
       let secili = this.kontrol === kod;
@@ -7621,7 +7714,7 @@ class Menuler extends Oyun {
   nasil_ciz() {
     this.baslik_yaz("NASIL OYNANIR", 34, 34);
     panel([110, 74, 780, 456], undefined, undefined, [130, 110, 200]);
-    let metin = [["Amaç", "Altı elementin efendilerini yen, tanrılara meydan oku, Yaratıcı Kayra'ya ulaş."], ["Zıpla", Kumanda.metin("Boşluk ile zıpla, platformlara çık, S ile in. Kanatlı karakterler Boşluk basılıyken uçar.")], ["Hareketler", Kumanda.metin("Ctrl eğil ve kay, Shift sıyrıl, havada ya da duvarda Boşluk: ters takla. Hasar alınca koruma YOK!")], ["Kombolar", Kumanda.ad("yumruk") + ": " + T_("Yumruk") + ", " + Kumanda.ad("tekme") + ": " + T_("Tekme") + ". " + T_("Sırayla bas, kombo olur (Kontroller > Kombolar)")], ["Yetenek", "3 normal + 1 ulti seç. Hepsi nişan aldığın yere gider."], ["Güç", "Her karakterin kendine özel bir gücü vardır."], ["Uyarılar", "Kırmızı çizgi, daire ya da şerit: kaç! Alçak lazerin üstünden zıpla, yükseğinde yerde kal."], ["Bosslar", "Canı yarıya inen boss ÖFKELENİR ve hızlanır."], ["Kutular", "Ateş edip kır: can, 2 kat hasar, hız, hazır yetenek ya da BOMBA çıkar (bosslara da vurur)."], ["İlerleme", "Boss yere yıkılınca yol açılır: ileri yürü, ışıklı kapıdan geç, yeni bölüm başlar."], ["Seviye", "Kazandıkça karakterin seviye atlar: daha çok can ve hasar."], ["Kolay mod", "Kolay zorlukta bir kereliğine gökyüzünden yardım gelebilir..."]];
+    let metin = [["Amaç", "Altı elementin efendilerini yen, tanrılara meydan oku, Yaratıcı Kayra'ya ulaş."], ["Zıpla", Kumanda.metin("Boşluk ile zıpla. Havadaki zeminler katıdır: yanından zıplayıp üstüne çık. Kanatlılar Boşluk basılıyken uçar.")], ["Hareketler", Kumanda.metin("Ctrl eğil ve kay, Shift sıyrıl, havada ya da duvarda Boşluk: ters takla. Hasar alınca koruma YOK!")], ["Kombolar", Kumanda.ad("yumruk") + ": " + T_("Yumruk") + ", " + Kumanda.ad("tekme") + ": " + T_("Tekme") + ". " + T_("Sırayla bas, kombo olur (Kontroller > Kombolar)")], ["Yetenek", "3 normal + 1 ulti seç. Hepsi nişan aldığın yere gider."], ["Güç", "Her karakterin kendine özel bir gücü vardır."], ["Uyarılar", "Kırmızı çizgi, daire ya da şerit: kaç! Alçak lazerin üstünden zıpla, yükseğinde yerde kal."], ["Bosslar", "Canı yarıya inen boss ÖFKELENİR ve hızlanır."], ["Kutular", "Ateş edip kır: can, 2 kat hasar, hız, hazır yetenek ya da BOMBA çıkar (bosslara da vurur)."], ["İlerleme", "Boss yere yıkılınca yol açılır: ileri yürü, ışıklı kapıdan geç, yeni bölüm başlar."], ["Seviye", "Kazandıkça karakterin seviye atlar: daha çok can ve hasar."], ["Kolay mod", "Kolay zorlukta bir kereliğine gökyüzünden yardım gelebilir..."]];
     for (const [k, [b, a]] of sirali(metin)) {
       let y = 94 + k * 38;
       panel([126, y - 15, 128, 30], [70, 48, 130], 255, undefined, 8);

@@ -184,6 +184,38 @@ class Orgu {
     this.hit("elips", [x, y, a * 0.95, b * 0.95]);
   }
 
+  /** yaprak kümesi: koyu bir çekirdeğin çevresinde dışa bakan küçük yapraklar */
+  yaprak(x, y, z, a, b, d, adet, boy, tohum = 1) {
+    const r = new Rastgele(tohum * 7 + 3), c = this.rk;
+    this.rk = c.map(v => v * 0.52);
+    this.elipsoid(x, y, z, a * 0.84, b * 0.84, d * 0.84, 9);
+    for (let i = 0; i < adet; i++) {
+      const Y = 1 - 2 * (i + 0.5) / adet, u = i * 2.39996 + r.uniform(-0.3, 0.3), q = Math.sqrt(1 - Y * Y), X = q * Math.cos(u), Z = q * Math.sin(u), k = r.uniform(0.84, 1.1);
+      const px = x + X * a * k, py = y - Y * b * k, pz = z + Z * d * k, w = boy * r.uniform(0.7, 1.25), t = r.uniform(0, TAU);
+      // yüzeye yatık iki eksen; ucu dışa ve aşağı doğru kıvrılır
+      let e1 = [-Z, 0, X], m = _hip(...e1) || 1; e1 = m < 0.05 ? [1, 0, 0] : e1.map(v => v / m);
+      const N = [X, -Y, Z], e2 = [N[1] * e1[2] - N[2] * e1[1], N[2] * e1[0] - N[0] * e1[2], N[0] * e1[1] - N[1] * e1[0]], C = Math.cos(t), S = Math.sin(t);
+      const A = e1.map((v, j) => v * C + e2[j] * S), B = e1.map((v, j) => e2[j] * C - v * S), f = r.uniform(0.78, 1.18) * (0.8 + 0.28 * Y) * (0.75 + 0.25 * k);
+      this.rk = [c[0] * f * r.uniform(0.92, 1.12), c[1] * f, c[2] * f * r.uniform(0.85, 1.05)];
+      const nk = (p, s, h) => this.nokta(px + A[0] * p + B[0] * s + N[0] * h, py + A[1] * p + B[1] * s + N[1] * h + Math.max(0, p) * 0.25, pz + A[2] * p + B[2] * s + N[2] * h, X / a * 60 + A[0] * 0.25, -Y / b * 60 + A[1] * 0.25 - 0.15, Z / d * 60 + A[2] * 0.25);
+      const n0 = nk(-w * 0.8, 0, -w * 0.15), n1 = nk(0, w * 0.5, w * 0.12), n2 = nk(w, 0, w * 0.4), n3 = nk(0, -w * 0.5, w * 0.12);
+      this.i.push(n0, n1, n2, n0, n2, n3);
+    }
+    this.rk = c;
+  }
+
+  /** çam dalının ucu: aşağı sarkan sivri dallar */
+  igne(x, y0, z, y1, w, adet, tohum = 1) {
+    const r = new Rastgele(tohum * 5 + 1), c = this.rk;
+    for (const [k, n] of [[1, adet], [0.66, Math.round(adet * 0.7)], [0.36, Math.round(adet * 0.45)]]) for (let i = 0; i < n; i++) {
+      const a = (i + r.uniform(-0.3, 0.3)) / n * TAU, X = Math.cos(a), Z = Math.sin(a), R = w * k, y = y0 + (y1 - y0) * (1 - k), L = w * r.uniform(0.24, 0.42), g = Math.max(2, TAU * R / n * 0.75), f = r.uniform(0.75, 1.25);
+      this.rk = c.map(v => v * f);
+      const n0 = this.nokta(x + X * R * 0.82 - Z * g * 0.5, y - L * 0.45, z + Z * R * 0.82 + X * g * 0.5, X, -0.9, Z), n1 = this.nokta(x + X * R * 0.82 + Z * g * 0.5, y - L * 0.45, z + Z * R * 0.82 - X * g * 0.5, X, -0.9, Z), n2 = this.nokta(x + X * (R + L * 0.75), y + L * 0.4, z + Z * (R + L * 0.75), X, -0.35, Z);
+      this.i.push(n0, n1, n2);
+    }
+    this.rk = c;
+  }
+
   koni(x, y0, z, y1, r0, r1, seg = 7, ex = 0, ez = 0) {
     this.yuzey(seg, 1, (u, v) => { const a = u * TAU, r = r0 + (r1 - r0) * v; return [x + ex * v + Math.cos(a) * r, y0 + (y1 - y0) * v, z + ez * v + Math.sin(a) * r]; });
   }

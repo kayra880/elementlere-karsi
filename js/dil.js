@@ -511,7 +511,7 @@ Kutuları kır: can, güç ya da BOMBA!|Break crates: health, power or a BOMB!
 yürü|walk
 zıpla|jump
 zıpla (basılı tut: uç)|jump (hold: fly)
-platformdan in|drop from platform
+hızlı düş|fall fast
 eğil|crouch
 sıyrıl|dodge
 yumruk|punch
@@ -658,7 +658,7 @@ Kayıt yüklendi.|Save loaded.
 Amaç|Goal
 Altı elementin efendilerini yen, tanrılara meydan oku, Yaratıcı Kayra'ya ulaş.|Defeat the masters of six elements, challenge the gods, reach Creator Kayra.
 Zıpla|Jump
-Boşluk ile zıpla, platformlara çık, S ile in. Kanatlı karakterler Boşluk basılıyken uçar.|Space to jump on platforms, S to drop. Winged heroes fly while Space is held.
+Boşluk ile zıpla. Havadaki zeminler katıdır: yanından zıplayıp üstüne çık. Kanatlılar Boşluk basılıyken uçar.|Space to jump. Floating platforms are solid: jump up from the side. Winged heroes fly while Space is held.
 Ctrl eğil ve kay, Shift sıyrıl, havada ya da duvarda Boşluk: ters takla. Hasar alınca koruma YOK!|Ctrl crouch and slide, Shift dodge, Space in air or on wall: flip. NO protection after damage!
 Kombolar|Combos
 Yetenek|Ability
@@ -744,7 +744,7 @@ Tam ekran|Full screen
 Oyun kasarsa çözünürlük kendiliğinden düşer.|Resolution drops by itself if the game stutters.
 Sola yürü|Walk left
 Sağa yürü|Walk right
-Platformdan in / dalış|Drop / dive
+Hızlı düş / dalış|Fall fast / dive
 Zıpla / uç|Jump / fly
 Eğil / kay|Crouch / slide
 Sıyrıl / yuvarlan|Dodge / roll

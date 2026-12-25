@@ -7,7 +7,7 @@
 const EYLEM = {
   sol: ["Sola yürü", 0, [97, 302], [20]],
   sag: ["Sağa yürü", 0, [100, 303], [21]],
-  asagi: ["Platformdan in / dalış", 0, [115, 301], [23, 13]],
+  asagi: ["Hızlı düş / dalış", 0, [115, 301], [23, 13]],
   zipla: ["Zıpla / uç", TUS.SPACE, [32, 119], [0]],
   egil: ["Eğil / kay", 0, [310, 99], [6]],
   siyril: ["Sıyrıl / yuvarlan", TUS.LSHIFT, [312], [1]],

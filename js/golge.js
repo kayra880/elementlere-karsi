@@ -90,11 +90,12 @@ void main(){
  float rkk=renkkay+length(k)*.35;
  if(rkk>.0002){ vec2 d=(p-.5)*rkk; c=vec3(S(q+d).r,S(q).g,S(q-d).b); } else c=S(q);
  if(bulanik>0.){ vec3 b=vec3(0); for(int i=0;i<12;i++){ vec2 d=(p-.5)*float(i)/12.*bulanik; b+=S(q-d); } c=b/12.; }
- if(keskin>0.) c+=(c*4.-S(q+vec2(px.x,0))-S(q-vec2(px.x,0))-S(q+vec2(0,px.y))-S(q-vec2(0,px.y)))*keskin;
+ if(keskin>0.){ vec3 k1=S(q+vec2(px.x,0)), k2=S(q-vec2(px.x,0)), k3=S(q+vec2(0,px.y)), k4=S(q-vec2(0,px.y)), mn=min(c,min(min(k1,k2),min(k3,k4))), mx=max(c,max(max(k1,k2),max(k3,k4)));
+  vec3 w=-keskin*sqrt(clamp(min(mn,1.3-mx)/max(mx,vec3(.01)),0.,1.)); c=(c+(k1+k2+k3+k4)*w)/(1.+4.*w); }
  c=max(c,vec3(0));
  if(yansi>0. && p.y>zy){ float d=p.y-zy; vec2 r=vec2(q.x+sin(p.y*240.-t*3.)*.0022*(1.+d*20.)+sin(p.y*90.+p.x*30.+t*2.)*.0015,zy-d*1.7); vec3 w=(S(r)*2.+S(r+vec2(0,.006))+S(r-vec2(0,.006)))*.25; c=mix(c,w*.85+c*.25,yansi*exp(-d*7.)); }
  c+=textureLod(parla,uv,0.).rgb*bloom; c+=textureLod(huz,uv,0.).rgb*huzme;
- c+=ek; float y=dot(c,vec3(.3,.59,.11)); c=mix(vec3(y),c,doyum);
+ c+=ek; float y=dot(c,vec3(.3,.59,.11)); c=mix(vec3(y),c,doyum); c*=mix(vec3(.965,.99,1.05),vec3(1.03,1.005,.965),smoothstep(.06,.65,y));
  c=mix(c,c*c*(3.-2.*min(c,vec3(1))),.18);
  vec3 f=max(c-.78,0.); c=min(c,vec3(.78))+.22*(1.-exp(-f*2.6));
  vec2 v=(p-.5)*vec2(1.1,1.); c*=1.-vinyet*smoothstep(.12,.62,dot(v,v)*1.5);

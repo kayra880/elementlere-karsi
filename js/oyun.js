@@ -7747,7 +7747,7 @@ class Menuler extends Oyun {
       } else {
         this.baslik_yaz("KAYBETTİN", 90, 54);
         yaz("Element seni yuttu... ama hikaye bitmedi.", 500, 160, BEYAZ, 20);
-        ciz_orta(boss_sprite(!this.ekstrem() ? this.bolum - 1 : 4, 210, 4), 500, 270);
+        ciz_orta(boss_sprite(!this.ekstrem() ? this.bolum - 1 : 4, 180, 4), 500, 284);
         this.buton("TEKRAR DENE", 340, 392, 320, 60, this.baslat.bind(this), [165, 36, 74], 23);
         this.buton("Karakter / yetenek değiştir", 340, 464, 320, 44, this.tekrar_hazirlan.bind(this), undefined, 17);
         this.buton("Ana Menü", 410, 522, 180, 40, (() => this.git("menu")), undefined, 17);

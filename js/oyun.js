@@ -3881,7 +3881,7 @@ function tehlike_guncelle(o, dt) {
     t.t += dt;
     let b = t.bicim;
     if (dolu(al(t, "sahip")) && t.sahip.can <= 0) {
-      o.tehlikeler.remove(t);
+      cikar(o.tehlikeler, t);
       continue;
     }
     if ("gecikme" in t && t.t < t.gecikme) {
@@ -7082,7 +7082,7 @@ class Onizleme {
       m.x += m.vx * dt;
       m.y += m.vy * dt;
       if (m.x < 110 || !(0 < m.y && m.y < 360)) {
-        d.mermiler.remove(m);
+        cikar(d.mermiler, m);
       }
     }
     this.sonraki -= dt;

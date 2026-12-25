@@ -35,14 +35,32 @@ const KOL_AD = {
   ps: ["✕", "○", "□", "△", "L1", "R1", "L2", "R2", "Share", "Options", "L3", "R3", "Yön ↑", "Yön ↓", "Yön ←", "Yön →", "PS"],
   cubuk: { 20: "Sol çubuk ←", 21: "Sol çubuk →", 22: "Sol çubuk ↑", 23: "Sol çubuk ↓" },
 };
+// 1. şahıs: ayrı tuş düzeni
+const EYLEM_S = {
+  ileri: ["İleri", 0, [119, 300], [22]],
+  geri: ["Geri", 0, [115, 301], [23]],
+  sol: ["Sola", 0, [97, 302], [20]],
+  sag: ["Sağa", 0, [100, 303], [21]],
+  zipla: ["Zıpla (havada: çift zıpla)", 0, [32], [0]],
+  egil: ["Eğil / kay", 0, [310, 99], [6]],
+  siyril: ["Sıyrıl", 0, [312], [1]],
+  ates: ["Ateş et", 0, [331], [7]],
+  run: ["Rün çiz (basılı tut)", 0, [333], [4]],
+  yumruk: ["Yumruk / karşıla", 0, [102], [2]],
+  tekme: ["Tekme", 0, [101], [3]],
+  guc: ["Karakter gücü", 0, [114], [5]],
+  duraklat: ["Duraklat", 0, [112], [9]],
+};
+const varsayilan3 = i => Object.fromEntries(Object.keys(EYLEM_S).map(e => [e, EYLEM_S[e][i].slice()]));
 const varsayilan = i => Object.fromEntries(EYLEMLER.map(e => [e, EYLEM[e][i].slice()]));
 
 const Kumanda = {
   /** kayıttan gelen bozuk ya da eksik atamaları onarır */
   onar(o) {
-    for (const [ad, i, gecer] of [["tuslar_ata", 2, k => k >= 13 && k < 400 && k !== 27 && k !== 320], ["kol_ata", 3, k => k >= 0 && k <= 23]]) {
-      const v = varsayilan(i);
-      for (const e of EYLEMLER) if (Array.isArray(o[ad]?.[e])) v[e] = o[ad][e].filter(k => Number.isInteger(k) && gecer(k)).slice(0, 2);
+    const tus = k => k >= 13 && k < 400 && k !== 27 && k !== 320, kol = k => k >= 0 && k <= 23;
+    for (const [ad, i, gecer] of [["tuslar_ata", 2, tus], ["kol_ata", 3, kol], ["tuslar_s", 2, tus], ["kol_s", 3, kol]]) {
+      const v = (ad.endsWith("_s") ? varsayilan3 : varsayilan)(i);
+      for (const e of Object.keys(v)) if (Array.isArray(o[ad]?.[e])) v[e] = o[ad][e].filter(k => Number.isInteger(k) && gecer(k)).slice(0, 2);
       o[ad] = v;
     }
   },
@@ -53,6 +71,10 @@ const Kumanda = {
     for (const e of EYLEMLER) if (A[e].includes(k)) return e;
     return k === 27 ? "duraklat" : k === 300 ? "zipla" : null;     // Esc her zaman duraklatır
   },
+  // 1. şahıs karşılıkları
+  bul3(k) { for (const e in EYLEM_S) if (oyun.tuslar_s[e].includes(k)) return e; return k === 27 ? "duraklat" : null; },
+  basili3(e) { return Kol.aktif && oyun.kol_s[e].some(k => Kol.simdi[k]) || oyun.tuslar_s[e].some(k => k > 330 && k < 334 ? girdi.fareler[k - 331] : girdi.tuslar[k]); },
+  ad3(e) { const L = Kol.aktif ? oyun.kol_s[e].map(k => Kol.dugme_adi(k)) : oyun.tuslar_s[e].map(k => this.tus_adi(k)); return L[0] || "—"; },
   basili(e) {
     if (Kol.basili(e)) return true;
     const fare = oyun.kontrol === "wasd";
@@ -72,7 +94,7 @@ const Kumanda = {
   ata(o, ad, e, yer, k) {
     const A = o[ad], eski = A[e][yer];
     if (A[e].includes(k)) { if (eski !== k && eski != null) A[e].reverse(); return o.sakla(); }
-    for (const d of EYLEMLER) {
+    for (const d of Object.keys(A)) {
       const i = A[d].indexOf(k);
       if (i >= 0) eski != null ? A[d][i] = eski : A[d].splice(i, 1);
     }
@@ -110,10 +132,12 @@ const Kol = {
     if (o.atanan) {
       const k = this.simdi.findIndex((v, i) => v && !this.once[i]);
       if (k < 0) return;
-      if (o.atanan[0] === "kol_ata") { Kumanda.ata(o, "kol_ata", o.atanan[1], o.atanan[2], k); efekt_sesi("al", o.ses); }
+      if (o.atanan[0].startsWith("kol")) { Kumanda.ata(o, o.atanan[0], o.atanan[1], o.atanan[2], k); efekt_sesi("al", o.ses); }
       o.atanan = null;
       return;
     }
+    if (d === "sahis") return;                              // 1. şahıs kolu kendisi okur
+    if (d === "sahne3" && !o.dugmeler.length) { if (this.yeni(0)) tus(TUS.RETURN); if (this.yeni(9)) tus(TUS.ESCAPE); return; }
     if (d === "oyun") {
       for (const e of EYLEMLER) if (EYLEM[e][1] && o.kol_ata[e].some(k => this.yeni(k))) tus(EYLEM[e][1]);
       return;

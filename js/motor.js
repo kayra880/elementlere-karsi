@@ -639,6 +639,7 @@ const int e=${e}; const int tur=${tur}; const int uc=${tur === 7 ? 0 : 1};`);
 
   /** canlı arka plan: gök, bulut, dağ, orman/deniz/tapınak, zemin, platformlar */
   arka_ciz(e, tur, kam = 0, kay = 0, gor = [1, 1, 0, 0], plat = [], isiklar = [], flas = 0, sahne = 0.9, ozel = [1, 0.85, 0.5]) {
+    if (tur >= 10) tur = 0;                                 // yeni arenalar kendi salonunu çizer, gök elementten gelir
     const hazir = this.arka_programi(tur === 7 ? 5 : e, tur >= 5 ? tur : 0, !this.derleyici || !!window.TEST_BEKLE);
     const p = hazir || this.arka_programi(5, 7, true);      // derlenene kadar menü manzarası bu arenanın renkleriyle çizilir
     this.isik_ver(p, isiklar);
@@ -714,7 +715,7 @@ const int e=${e}; const int tur=${tur}; const int uc=${tur === 7 ? 0 : 1};`);
 
   /** gök ve uzak dağlar ayrı dokuda durur; kamera sabitken her karede dörtte biri tazelenir */
   gok_ciz(e, tur, kam, flas, sahne, ozel) {
-    const k = this.GOK_K, hazir = this.arkalar[(tur === 7 ? 5 : e) + "," + (tur >= 5 ? tur : 0)]?.tamam, ad = [e, tur, kam.toFixed(1), sahne, hazir, ozel].join();
+    const k = this.GOK_K, hazir = this.arkalar[(tur === 7 ? 5 : e) + "," + (tur >= 5 && tur < 10 ? tur : 0)]?.tamam, ad = [e, tur, kam.toFixed(1), sahne, hazir, ozel].join();
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.f_arka);
     gl.viewport(0, 0, this.aw, this.ah);
     if (ad === this.gok_) {
@@ -926,7 +927,7 @@ function yazi_yuzeyi(metin, boy, rk, kalin = false, en = null) {
 }
 
 function yaz(metin, x, y, rk = [255, 255, 255], boy = 16, orta = true, kalin = false, en = null, golge = true, s = null) {
-  metin = String(metin);
+  metin = Dil.cevir(String(metin));
   if (s instanceof Olcekli) {
     const g = font(Math.trunc(boy * s.k), kalin).render(metin, true, rk);
     s.s.x.drawImage(g.c, x * s.k - g.c.width / 2, y * s.k - g.c.height / 2);

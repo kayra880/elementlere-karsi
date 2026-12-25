@@ -60,7 +60,7 @@ const Sentez = {
   },
 };
 
-const KADIN = /Kızı|Pembe|Anası|Kraliçe|Athena/;
+const KADIN = /Cadı|Yaşlı|Kızı|Pembe|Anası|Kraliçe|Athena/;
 // savaş ortasında söylenenler: elementlere, tanrılara ve Kayra'ya göre
 const LAF = [
   ["Yan!", "Ateş seni bekliyor!", "Külün bile kalmayacak!", "Sıcak mı geldi?"],
@@ -76,7 +76,7 @@ const LAF_OFKE = ["Yeter artık!", "Şimdi beni kızdırdın!", "Oyun bitti!", "
 const LAF_KAHRAMAN = ["Buradayım!", "Daha bitmedi!", "Hadi bakalım!", "Bu kadar mı?"];
 
 const Konus = {
-  kim: null, onem: 0, soz: null, kaynak: null, bitis: 0, t: 0, laf_t: 6, inle_t: 0, _onbellek: new Map(), kisiler: {},
+  kim: null, onem: 0, soz: null, kaynak: null, bitis: 0, t: 0, laf_t: 6, inle_t: 0, haykir_t: 0, _onbellek: new Map(), kisiler: {},
   acik() { return !!oyun && oyun.konusma > 0 && (!window.TEST || !!window.TEST_SES); },
   mesgul() { return this.kim !== null; },
 
@@ -84,14 +84,14 @@ const Konus = {
   kahraman(k) {
     return this.kisiler["k" + k] ??= (() => {
       const kd = KADIN.test(KARAKTER[k][0]), iri = KARAKTER[k][5].includes("iri"), u = (k * 7 % 11) / 10;
-      return { ad: kahraman_sprite(k).ad, kadin: kd, perde: iri ? 0.6 : kd ? 1.35 + u * 0.15 : 0.95 + u * 0.3, hiz: iri ? 0.95 : 1.08 + u * 0.14, f0: iri ? 85 : kd ? 210 + u * 25 : 115 + u * 40, boy: iri ? 0.86 : kd ? 1.16 : 1, dev: false };
+      return { ad: kahraman_sprite(k).ad, kadin: kd, perde: iri ? 0.6 : kd ? 1.35 + u * 0.15 : 0.95 + u * 0.3, hiz: iri ? 0.95 : 1.08 + u * 0.14, f0: iri ? 85 : kd ? 210 + u * 25 : 115 + u * 40, boy: iri ? 0.86 : kd ? 1.16 : 1, dev: false, no: k, iri, e: 0 };
     })();
   },
   boss(n) {
     return this.kisiler["b" + n] ??= (() => {
       const b = BOSLAR[n], kd = KADIN.test(b.ad), u = (n * 5 % 7) / 6, buyuk = b.tur >= 4 || b.tur === 3;
       const pr = n === 45 ? 0.45 : [0.95, 0.8, 0.88, 0.55, 0.5, 0.55][b.tur] ?? 0.5;
-      return { ad: boss_sprite(n, 100).ad, kadin: kd, perde: kd ? 0.95 + u * 0.2 : Math.max(0.1, pr + u * 0.14 - 0.05), hiz: n === 45 ? 0.82 : buyuk ? 0.9 + u * 0.08 : 1.02 + u * 0.1, f0: kd ? 175 : buyuk ? 72 + u * 14 : 100 + u * 25, boy: kd ? 1.06 : buyuk ? 0.8 : 0.92, dev: buyuk };
+      return { ad: boss_sprite(n, 100).ad, kadin: kd, perde: kd ? 0.95 + u * 0.2 : Math.max(0.1, pr + u * 0.14 - 0.05), hiz: n === 45 ? 0.82 : buyuk ? 0.9 + u * 0.08 : 1.02 + u * 0.1, f0: kd ? 175 : buyuk ? 72 + u * 14 : 100 + u * 25, boy: kd ? 1.06 : buyuk ? 0.8 : 0.92, dev: buyuk, no: n, dusman: true, e: b.e };
     })();
   },
 
@@ -104,6 +104,7 @@ const Konus = {
 
   /** onem: 0 savaş lafı (konuşan varsa susar), 1 nara / öfke, 2 sahne */
   de(metin, kisi, onem = 2) {
+    if (oyun?.dil !== "tr") { if (onem > 0) Kayitli.cal(kisi, "kisa", 0.6); return; }  // sesli konuşma yalnızca Türkçe
     if (!this.acik() || !_ses || (this.mesgul() && onem <= this.onem && onem < 2)) return;
     this.sus();
     metin = metin.replace(/[·—]/g, ",");
@@ -160,7 +161,15 @@ const Konus = {
   nara(metin, kisi, guc = 0.7) {
     if (!this.acik() || !_ses || _ses.state !== "running" || this.inle_t > 0 || this.kim === kisi.ad) return;
     this.inle_t = 0.35;
+    if (Math.random() < 0.4 && Kayitli.cal(kisi, "kisa", guc)) return;
     this.cal(this.tampon(metin, { f0: kisi.f0 * 1.25, boy: kisi.boy, hiz: 1.15, sert: kisi.dev ? 0.4 : 0.16, inis: -0.45 }), guc, kisi.dev);
+  },
+
+  /** kayıttan savaş narası; konuşma varken araya girmez */
+  haykir(kisi, tip = "uzun", guc = 0.8) {
+    if (this.mesgul() || this.haykir_t > 0) return false;
+    this.haykir_t = 1.1;
+    return !!Kayitli.cal(kisi, tip, guc);
   },
 
   bitir() { this.kim = this.soz = this.kaynak = null; this.onem = 0; },
@@ -171,7 +180,8 @@ const Konus = {
     this.bitir();
   },
   guncelle(dt) {
-    this.inle_t -= dt;
+    this.inle_t -= dt; this.haykir_t -= dt;
+    if (_ses && !Kayitli.basladi) Kayitli.hazirla();
     if (this.mesgul()) {
       this.t += dt;
       const s = this.soz;
@@ -189,8 +199,10 @@ const Konus = {
   laf(dt, o) {
     if (!this.acik() || !o.boslar.length || (this.laf_t -= dt) > 0) return;
     this.laf_t = rast.uniform(8, 14);
+    if (Math.random() < 0.2 && this.haykir(this.kahraman(o.kostum))) return;
     if (Math.random() < 0.25) return this.de(rast.choice(LAF_KAHRAMAN), this.kahraman(o.kostum), 0);
     const n = rast.choice(o.boslar).n, b = BOSLAR[n];
+    if (Math.random() < 0.45 && this.haykir(this.boss(n))) return;
     this.de(rast.choice(n === 45 ? LAF_KAYRA : b.tur === 5 ? LAF_TANRI : LAF[b.e % 6]), this.boss(n), 0);
   },
 };

@@ -521,7 +521,7 @@ const U3 = {
     let A = this.arenalar.get(k);
     if (!A) {
       if (this.arenalar.size > 5) { const [q, B] = this.arenalar.entries().next().value; B.parca.forEach(p => this.sil(p.m)); this.arenalar.delete(q); }
-      this.arenalar.set(k, A = arena_kur(e, tur));
+      this.arenalar.set(k, A = tur >= 10 ? arena2_kur(tur - 10) : arena_kur(e, tur));
     }
     return A;
   },
@@ -674,7 +674,7 @@ function arena_kur(e, tur) {
 
 /** havada duran kaya / mermer basamak: üstü düz, altı pürüzlü */
 function platform_orgu(o, e, tur, en) {
-  const r = new Rastgele(en + e), T = tur >= 5 ? tur : 0, tas = tas_rengi(e, T), yer = yer_rengi(e, T);
+  const r = new Rastgele(en + e), T = tur >= 10 ? 5 : tur >= 5 ? tur : 0, tas = tas_rengi(e, T), yer = yer_rengi(e, T);
   if (T === 5) {
     o.renk(tas, 0); o.kutu3(0, 0, -54, en, 14, 34); o.renk(tas.map(v => v * 0.85), 0); o.kutu3(8, 14, -46, en - 8, 24, 27);
     o.renk([225, 180, 90], METAL); o.kutu3(-1, 5, 33, en + 1, 9, 36);
@@ -699,7 +699,7 @@ function platform_orgu(o, e, tur, en) {
 
 /** iki yandaki taş duvar (sol taraf için; sağ taraf aynalanır) */
 function duvar_orgu(o, e, tur) {
-  const r = new Rastgele(8 + e), T = tur >= 5 ? tur : 0, tas = tas_rengi(e, T);
+  const r = new Rastgele(8 + e), T = tur >= 10 ? 5 : tur >= 5 ? tur : 0, tas = tas_rengi(e, T);
   for (let i = 0; i < 11; i++) for (let j = 0; j < 2; j++) {
     const y = 512 - i * 46, x1 = 11 + r.uniform(-3, 5), z0 = j ? -62 : -8, k = r.uniform(0.62, 0.92);
     o.renk(tas.map(v => v * k), 0);

@@ -308,6 +308,7 @@ const KARAKTER = [
   ["İlahi Savaşçı", "ffffaa", "ffcda0", "0099dd", "ddaa22", "tac kanat pelerin", "Işık benimle yürüyor."],
   ["Tanrıların Tanrısı", "ffffff", "ffddaa", "dd0000", "6622cc", "tac kanat boynuz pelerin", "Diz çökme sırası sizde."],
   ["Kayra'nın Mirası", "00ffcc", "eeffff", "cc0088", "003355", "tac kanat anten", "Bu hikayeyi artık ben yazıyorum."],
+  ["Kadim Savaşçı", "e8e4ff", "e0b48c", "28c850", "1c6b4a", "tac boynuz pelerin", "Bir daha kimse karanlıkta kalmayacak."],
 ];
 // güç adı, açıklama, bekleme, hız, atış aralığı, atış hasarı, mermi sayısı, zırh
 const GUC = [
@@ -334,6 +335,7 @@ const GUC = [
   ["İlahi Işık", "şifa + temizlik + ağır darbe", 12, 1.4, 0.12, 18, 3, 0.5],
   ["Panteon", "tüm tanrıların gücü", 10, 1.4, 0.1, 20, 3, 0.55],
   ["Yaradılış", "her şeyi siler", 10, 1.5, 0.1, 22, 4, 0.6],
+  ["Kardeşlik Çağrısı", "kurtardığın savaşçılar yardıma koşar", 14, 1.3, 0.18, 12, 2, 0.35],
 ];
 // yetenek: ad, hasar, bekleme, sınıf, tür, renk, açıklama      (0-21 normal, 22+ ULTİ)
 const YET = [
@@ -378,9 +380,11 @@ const YET = [
   ["Zamanın Sonu", 500, 38, "alan", "son", [255, 90, 120], "Saat durur, zaman çöker."],
   ["OMEGA", 600, 45, "isin", "omega", [255, 255, 255], "Fareyle yönettiğin son ışın."],
   ["Yaratıcının Nefesi", 900, 30, "koni", "yaratici", [255, 215, 90], "Kayra'nın gücü, imlece akar."],
+  ["Cadının Laneti", 780, 27, "alan", "muhur", [120, 255, 90], "GİZLİ: cadının kendi büyüsü, bu kez senin elinde."],
 ];
+const IYI_Y = 40, GIZLI_Y = 41;  // iyi sonun yeteneği, kurtarılan savaşçıların armağanı
 const ULTI = 22;  // bu numaradan sonrakiler ULTİ
-const GOREV = [["bolum", 0], ...[2, 4, 6, 9, 12, 15, 18, 21, 25].map(n => ["bolum", n]), ["oldur", 10], ["oldur", 30], ["oldur", 60], ["oldur", 100], ["bos", 1], ["bos", 3], ["bos", 5], ["olum", 5], ["ulti", 10], ["ulti", 40], ["extrem", 1], ["tanri", 1], ["iyi", 1]];
+const GOREV = [["bolum", 0], ...[2, 4, 6, 9, 12, 15, 18, 21, 25].map(n => ["bolum", n]), ["oldur", 10], ["oldur", 30], ["oldur", 60], ["oldur", 100], ["bos", 1], ["bos", 3], ["bos", 5], ["olum", 5], ["ulti", 10], ["ulti", 40], ["extrem", 1], ["tanri", 1], ["iyi", 1], ["cadi", 1]];
 const GOREV_YAZI = {
   bolum: "bölüm geç",
   oldur: "düşman yen",
@@ -390,6 +394,7 @@ const GOREV_YAZI = {
   extrem: "Extrem'i bitir",
   tanri: "Tanrı modunu yen",
   iyi: "iyi sonu aç",
+  cadi: "cadıyı yen",
 };
 // ad, düşman canı çarpanı, düşman hasarı çarpanı, saldırı temposu
 const ZORLUK = [["Kolay", 0.7, 0.6, 0.82], ["Normal", 1, 1, 1], ["Zor", 1.5, 1.4, 1.16]];
@@ -440,7 +445,7 @@ class Karakter {
     if (!this.ucan) {
       this.vy = Math.min(1500, this.vy + YERCEKIMI * this.cekim * (this.vy > 0 ? 1.25 : 1) * dt);
     }
-    let once = this.ay;
+    let once = this.once_ay = this.ay;
     this.x = sinirla(this.x + this.vx * dt, this.hw + this.kenar, this.sag - this.hw - this.kenar);
     this.ay += this.vy * dt;
     if (this.ay < TAVAN && this.vy < 0) {  // ekranın üstünden çıkılmaz
@@ -602,8 +607,20 @@ class Fizik {
         }
       }
       for (const k of this.karakterler) {  // karakterler kasaları iter
-        if (Math.abs(a.x - k.x) < a.r + k.hw && k.ay > a.y - a.r && k.ay - 90 < a.y && !k.ucan) {
+        let yari = a.en * 0.5, ic = yari + k.hw - Math.abs(a.x - k.x), tepe = a.y - yari;
+        if (ic > 0 && k.ay > tepe + (k.platform && k.vy >= 0 ? k.ustte === a ? -10 : -2 : 1) && k.ay - 90 < a.y + yari && !k.ucan && !k.don) {
           let yon = a.x > k.x ? 1 : -1;
+          if (k.platform && k.vy >= 0 && k.once_ay <= tepe + 12 && a.y + yari > 60) {  // üstüne basılır
+            k._kon(tepe); k.ustte = a; if (Math.abs(a.vx) < 60) { a.vx = 0; a.w = 0; a.a *= 0.8; }
+            continue;
+          }
+          if (k.platform) {                                 // kasa katıdır: içinden geçilmez, itilir
+            a.x += yon * ic * 0.35; k.x -= yon * ic * 0.65;
+            if (k.vx * yon > 170) k.vx = yon * 170;
+          } else {                                          // boss kasayı önüne katar, duvara sıkışanı ezer
+            a.x += yon * ic * 0.5;
+            if (ic > 14 && (a.x < a.r + 4 || a.x > a.SAG - a.r - 4)) a.vurus += 1;
+          }
           let hedef = yon * Math.max(60, Math.abs(k.vx) * 0.8);
           if (a.vx * yon < hedef * yon) {
             a.vx += sinirla(hedef - a.vx, -26, 26);
@@ -1520,6 +1537,7 @@ const _hizmetkarlar = {};
 
 function boss_cizici(n) {
   let b = BOSLAR[n];
+  if (b.ciz) return b.ciz;
   if (b.tur === 5) {
     return eleman(TANRI_CIZ, n - 30);
   }
@@ -3804,8 +3822,12 @@ function cisim_ciz(s, c, e) {
 }
 
 /** elemente göre havada uçuşan parçacıklar */
-function ortam_ciz(e, t, s) {
+function ortam_ciz(e, t, s, tur = 0) {
   let x, y;
+  if (tur >= 10 && ARENA3[tur - 4].ic) {                    // kapalı salon: ışıkta süzülen toz
+    for (let i = 0; i < 34; i++) isik(mod(i * 137.5 + Math.sin(t * 0.4 + i) * 40 + t * 6, W), 90 + mod(i * 83 + Math.sin(t * 0.3 + i * 2) * 30, 400), 2.2 + mod(i, 3), ARENA3[tur - 4].isik.map(v => v * (0.35 + 0.25 * Math.sin(t + i))));
+    return;
+  }
   let c = ELEMENT[e][1];
   for (let i = 0; i < 46; i++) {
     let x0 = mod(i * 137.5, W), hz = 20 + mod(i * 29, 60);
@@ -4023,7 +4045,8 @@ class Oyun {
     this.thor_geldi = false; this.kostum = 0; this.ses = 60; this.tam = false; this.zorluk = 1; this.tanri = 0;
     this.muzik = 40; this.kontrol = "wasd"; this.sarsinti = true; this.sayilar_acik = true; this.sahneler = true;
     this.hitbox = false; this.konusma = 80; this.titresim = true; this.atanan = null;
-    this.tuslar_ata = varsayilan(2); this.kol_ata = varsayilan(3);
+    this.tuslar_ata = varsayilan(2); this.kol_ata = varsayilan(3); this.tuslar_s = varsayilan3(2); this.kol_s = varsayilan3(3); this.hassas = 100;
+    this.hikaye = {acik: false, gorus: 0, zorluk: 1, bolum: 1, cadi: 0}; this.dil = "tr"; this.s3 = null; this.sahne3 = null;
     this.grafik = /Intel|UHD|Iris|Vega|Radeon\(TM\) Graphics|SwiftShader|Basic Render/i.test(M.kart) ? 1 : 2;  // tümleşik ekran kartı: Orta
     this.parilti = true; this.huzme = true; this.yansitma = true; this.bukulme = true;
     this.fps = false; this.pencere_boy = 2; this.fps_deger = 60.0; this.canli = {}; this.duyuru = null;
@@ -4057,6 +4080,7 @@ class Oyun {
     this.kusam = [...k, -1, -1, -1, -1].slice(0, 4);
     this.kostum = sinirla(this.kostum, 0, KARAKTER.length - 1);
     this.zorluk = sinirla(this.zorluk, 0, 2);
+    this.hikaye_onar();
     this.grafik = sinirla(this.grafik, 0, KALITE.length - 1);
     this.pencere_boy = sinirla(this.pencere_boy, 0, this.BOYLAR.length - 1);
   }
@@ -4102,7 +4126,7 @@ class Oyun {
   }
 
   gerek(j) {
-    if (j === YET.length - 1) {
+    if (j >= IYI_Y) {
       return 99;
     }
     return j < ULTI ? Math.max(1, j - 1) : Math.min(30, Math.max(1, (j - ULTI) * 2));
@@ -4112,10 +4136,11 @@ class Oyun {
     if (j < 0) {
       return false;
     }
-    if (this.mod === "yaratici" || this.mod === "pvp" && j < YET.length - 1) {
+    if (this.mod === "yaratici" || this.mod === "pvp" && j < IYI_Y) {
       return true;
     }
-    if (j === YET.length - 1) {
+    if (j === GIZLI_Y) return al(this.stat, "cadi", 0) > 0;
+    if (j === IYI_Y) {
       return Boolean(dolu(al(this.stat, "iyi", 0)));
     }
     return this.ilerleme >= this.gerek(j);
@@ -4134,6 +4159,9 @@ class Oyun {
   //                             SAVAŞ
   // =================================================================
   baslat() {
+    if (this.hikayede()) this.zorluk = this.hikaye.zorluk;
+    if (this.sahis_mi()) return this.sahis_baslat();
+    this.s3 = null;
     if (this.mod === "tanri") {
       this.bolum = 31 + this.tanri;
     } else if (this.mod === "kayra") {
@@ -4145,10 +4173,12 @@ class Oyun {
       this.kostum = this.bedava();
     }
     this.kullanilabilir();
+    if (this.ara_sahne()) return;
     let ex = this.ekstrem();
     let nolar = ex ? [4, 9, 14, 19, 24, 29] : [this.bolum - 1];
-    this.fon_e = this.mod === "pvp" ? this.harita : BOSLAR[nolar[0]].e;
-    this.fon_tur = this.mod === "pvp" ? 0 : ex ? 6 : BOSLAR[nolar[0]].tur;
+    let secme = ["pvp", "yaratici"].includes(this.mod), yer = secme ? this.harita : this.mod === "hikaye" ? BOLUM_ARENA[this.bolum - 1] : -1;
+    this.fon_e = yer >= 0 ? ARENA3[yer].e : BOSLAR[nolar[0]].e;
+    this.fon_tur = yer >= YENI_ARENA ? 10 + yer - YENI_ARENA : secme ? 0 : ex ? 6 : BOSLAR[nolar[0]].tur;
     if (this.fon_tur === 6 && ex) {
       this.fon_e = 0;
     }
@@ -4422,7 +4452,12 @@ class Oyun {
       d.patla(mx, my, [150, 60, 255], 130, 520, 10);
       d.halka(mx, my, [170, 100, 255], 220, 0.6, 18);
     }
-    if (i >= 20) {
+    if (i === 23) {                                         // kurtarılan savaşçılar
+      this.can = Math.min(this.tavan(), this.can + this.tavan() * 0.3); this.buff[15] = 9; this.koru = 1.5;
+      for (let n = 0; n < 14; n++) this.atis_et(x, y, a + (n - 6.5) * 0.35, 22 * k, 520, true, 8, undefined, true);
+      d.halka(x, y, [120, 255, 150], 420, 0.7, 20);
+    }
+    if (i >= 20 && i < 23) {
       this.can = this.tavan(); this.koru = 3;
       d.mermiler.length = 0;
       this.tehlikeler.length = 0;
@@ -5366,6 +5401,7 @@ class Oyun {
         this.odak = [0.75, b.x, b.y, 1.4];
         Konus.de(rast.choice(LAF_OFKE), Konus.boss(b.n), 1);
         Konus.kukre(Konus.boss(b.n).f0, 0.9);
+    Kayitli.cal(Konus.boss(b.n), "uzun", 0.9, 0);
         Kol.titre(0.7, 0.5);
         b.ofke = true; this.agir = 0.75; this.yazi = ["ÖFKELENDİ!", b.renk, 1.4];
         this.d.halka(b.x, b.y, b.renk, 420, 0.7, 22);
@@ -5526,7 +5562,7 @@ class Oyun {
     this.say("olum");
     efekt_sesi("olum", this.ses);
     if (this.mod === "kayra") {
-      this.yasak.push(this.kostum);
+      this.yasak.push(this.kostum); this.hikaye_bitti();
       this.ilerleme = 1; this.xp = {}; this.stat = {}; this.thor_geldi = false;
       this.kostum = this.bedava(); this.kusam = [0, 1, 2, 22];
       this.mesaj = "Kayra hikayeyi sildi. Her şey baştan... o kahraman bir daha dönmeyecek."; this.durum = "sonuc";
@@ -5549,6 +5585,7 @@ class Oyun {
         this.say("bos");
       }
       this.ilerleme = Math.max(this.ilerleme, Math.min(30, this.bolum + 1));
+      if (this.hikaye.acik) this.hikaye.bolum = Math.max(this.hikaye.bolum, Math.min(30, this.bolum + 1));
       if (this.bolum === 30) {
         this.konus(["Merhaba. Ben Yaratıcı Kayra. Seni bekliyordum.", "Otuz savaş, altı element... Her adımını izledim.", "Onları ben yarattım. Seni de.", "Şimdi sana iki seçenek sunacağım.", "Ya YOK EDİCİLİK gücünü alırsın...", "...ya da yok olursun, her şey biter ve oyun baştan başlar."], "secim");
       }
@@ -5563,6 +5600,7 @@ class Oyun {
         this.mesaj = "TANRILARIN TANRISI açıldı!";
       }
     } else if (this.mod === "kayra") {
+      this.hikaye_bitti();
       this.say("iyi");
       this.mesaj = "Herkes özgür. İYİ SON! Kayra'nın Mirası, yeni yetenek ve YARATICI MODU açıldı.";
     }
@@ -5808,6 +5846,7 @@ class Oyun {
     let f = mod(this.saat_t, 5.3);
     let flas = e === 5 && tur < 6 ? Math.max(0, 1 - f * 4) : 0;
     let ortam = ORTAM[e].map(v => v / 200 + flas * 0.5);
+    if (tur >= 10) ortam = ARENA3[tur - 4].ortam.map(v => v * 0.75 + 0.36);
     if (tur === 6) {
       ortam = [0.82, 0.74, 1.0];
     }
@@ -5817,7 +5856,7 @@ class Oyun {
     M.sahne_basla(e, tur, this.kam, (this.x - this.kam - 500) * 0.09, gor, this.fizik.platformlar.map(p => [p.x, p.y, p.w, 0]), L, flas, 0.9, ozel, undefined, ortam);
     cisim_ciz.plat = this.fizik.platformlar;
     ekran.gorunum(1, 1, 0, 0);
-    ortam_ciz(e, this.saat_t, ekran);
+    ortam_ciz(e, this.saat_t, ekran, tur);
     ekran.gorunum(...gor);
     if (flas > 0.5) {
       r = new Rastgele(Math.trunc(this.saat_t / 5.3));
@@ -6061,6 +6100,7 @@ class Oyun {
       this.dusman_satir = [...b.tur < 4 ? [rast.choice(DIYALOG)] : [], ...b.soz];
     }
     efekt_sesi("gelis", this.ses);
+    Kayitli.cal(Konus.kahraman(this.kostum), "kisa", 0.8, 0);
   }
 
   giris_sonraki() {
@@ -6073,8 +6113,10 @@ class Oyun {
       if (this.asama === 1) {
         this.satirlar = this.dusman_satir.slice();
         efekt_sesi("gelis", this.ses);
+        Kayitli.cal(Konus.boss(this.boslar[0].n), "kisa", 0.8);
       } else if (this.asama === 2) {
         efekt_sesi("patla", this.ses);
+        Kayitli.cal(Konus.kahraman(this.kostum), "uzun", 0.85, 1);
       } else {
         this.durum = "oyun";
       }
@@ -6179,7 +6221,7 @@ class Oyun {
       yaz(`Seviye ${this.sv()}`, kx, 272, GRI, 17);
       this.serit_ciz(yumusak);
       if (t > 0.7) {
-        this.konusma_kutusu(k[0], hc, this.satirlar[0].slice(0, Math.trunc(this.harf)));
+        this.konusma_kutusu(k[0], hc, Dil.kes(this.satirlar[0], this.harf));
       }
     } else if (this.asama === 1) {  // düşman element fırtınasıyla gelir
       let in_ = Math.min(1, t / 0.8);
@@ -6239,7 +6281,7 @@ class Oyun {
         if (metin.startsWith("Sen: ")) {
           ad = k[0]; rk = hc; metin = metin.slice(5);
         }
-        this.konusma_kutusu(ad, rk, metin.slice(0, Math.trunc(this.harf)));
+        this.konusma_kutusu(ad, rk, Dil.kes(metin, this.harf));
       }
     } else {
       M.sahne_basla(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, [8, 5, 18]);
@@ -6306,7 +6348,7 @@ class Oyun {
         this.thor_n = this.satirlar.length;
         Konus.de(this.satirlar[0], Konus.boss(30));
       }
-      this.konusma_kutusu("THOR", [120, 190, 255], this.satirlar[0].slice(0, Math.trunc(this.harf)), 456);
+      this.konusma_kutusu("THOR", [120, 190, 255], Dil.kes(this.satirlar[0], this.harf), 456);
       yaz(Kol.aktif ? Kol.dugme_adi(0) + ": ilerle" : "Z / ENTER / TIK", 800, 584, [255, 230, 80], 14);
     }
   }
@@ -6370,6 +6412,7 @@ class Oyun {
     let t = this.kare_t;
     let yazi = null;
     if (t < 9) {
+      if (this.hikaye.acik) this.hikaye_bitti();
       M.sahne_basla(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, [Math.max(0, Math.min(t - 4, 1)) * 60, 0, 6]);
       if (t > 6) {
         ekran.gorunum(1, 1, rast.uniform(-9, 9), rast.uniform(-9, 9));
@@ -6686,7 +6729,7 @@ class Oyun {
   }
 }
 sinif_verisi(Oyun, {
-  ALAN: ["ilerleme", "xp", "stat", "yasak", "kusam", "thor_geldi", "kostum", "ses", "tam", "zorluk", "tanri", "muzik", "kontrol", "sarsinti", "sayilar_acik", "sahneler", "hitbox", "grafik", "parilti", "huzme", "yansitma", "bukulme", "fps", "pencere_boy", "konusma", "titresim", "tuslar_ata", "kol_ata"],
+  ALAN: ["hikaye", "dil", "tuslar_s", "kol_s", "hassas", "ilerleme", "xp", "stat", "yasak", "kusam", "thor_geldi", "kostum", "ses", "tam", "zorluk", "tanri", "muzik", "kontrol", "sarsinti", "sayilar_acik", "sahneler", "hitbox", "grafik", "parilti", "huzme", "yansitma", "bukulme", "fps", "pencere_boy", "konusma", "titresim", "tuslar_ata", "kol_ata"],
   son_dx: 0,
   kizar: 0,
   siyril: 0,
@@ -6807,6 +6850,7 @@ class Menuler extends Oyun {
       M.sahne_bitir([800, 130], ZEMIN, [0, 0.4, 0, 0, 0.42, 0.24][e], e === 0 ? 1 : 0);
       return;
     }
+    if (this.durum === "harita") return this.harita_fonu();
     let kur = aralik(6).map(i => [500 + Math.cos(t * 0.22 + i * TAU / 6) * 450, 285 + Math.sin(t * 0.22 + i * TAU / 6) * 215]);
     M.sahne_basla(5, 7, t * 16, 0, [1, 1, 0, 0], [], sirali(kur).map(([i, [x, y]]) => [x, y, 230, hdr(ELEMENT[i][1], 0.8)]), 0, 0.9, undefined, undefined, [0.95, 0.88, 1.05]);
     if (mod(Math.trunc(t * 1.4), 7) === 0) {  // kayan yıldız
@@ -6889,6 +6933,7 @@ class Menuler extends Oyun {
 
   geri() {
     let d = this.durum;
+    if (d === "ayar" && this.dil_sayfa) { this.dil_sayfa = false; return; }
     if (d === "kontroller" && this.tus_sayfa) {
       this.tus_sayfa = 0; this.atanan = null;
     } else if (d === "kontroller" && this.kombo_sayfa) {
@@ -6901,10 +6946,12 @@ class Menuler extends Oyun {
       }
     } else if (d === "modlar") {
       this.durum = "menu";
-    } else if (d === "zorluk") {
+    } else if (d === "gorus") {
       this.durum = "modlar";
+    } else if (d === "zorluk") {
+      this.durum = this.mod === "hikaye" ? "gorus" : "modlar";
     } else if (["bolumler", "harita"].includes(d)) {
-      this.durum = "zorluk";
+      this.durum = this.hikayede() ? "modlar" : "zorluk";
     } else if (d === "kostum") {
       this.durum = dolu(this.savas_akisi) ? al({hikaye: "bolumler", pvp: "harita", yaratici: "harita"}, this.mod, "zorluk") : "menu";
     } else if (d === "yetenek") {
@@ -6924,7 +6971,9 @@ class Menuler extends Oyun {
   }
 
   hikayeye_devam() {
-    this.mod = "hikaye"; this.bolum = this.ilerleme;
+    this.mod = "hikaye";
+    if (!this.hikaye.acik) return this.mod_sec("hikaye");
+    this.bolum = this.hikaye.bolum;
     this.baslat();
   }
 
@@ -6947,11 +6996,12 @@ class Menuler extends Oyun {
 
   mod_sec(m) {
     this.mod = m;
-    this.git("zorluk");
+    this.git(m !== "hikaye" ? "zorluk" : this.hikaye.acik ? "bolumler" : "gorus");
   }
 
   zor_sec(z) {
     this.zorluk = z;
+    if (this.mod === "hikaye") return this.hikaye_ac(z);
     this.sakla();
     this.git(al({hikaye: "bolumler", pvp: "harita", yaratici: "harita"}, this.mod, "kostum"));
   }
@@ -6975,6 +7025,7 @@ class Menuler extends Oyun {
   }
 
   devam_et() {
+    if (this.s3) { this.durum = "sahis"; Sahis.kilitle(); return; }
     this.durum = "oyun";
     this.d.ses = this.ses; this.d.sayi_goster = this.sayilar_acik;
   }
@@ -7041,7 +7092,7 @@ class Menuler extends Oyun {
 
   sifirla() {
     this.ilerleme = 1; this.xp = {}; this.stat = {}; this.yasak = []; this.thor_geldi = false; this.tanri = 0;
-    this.kostum = 0; this.kusam = [0, 1, 2, 22];
+    this.kostum = 0; this.kusam = [0, 1, 2, 22]; this.hikaye_bitti();
     this.sakla();
     this.durum = "menu"; this.onceki = "menu";
   }
@@ -7158,7 +7209,7 @@ class Menuler extends Oyun {
         }
       } else {
         this.kilit_ciz(r.centerx, r.y + 22);
-        yaz(j === YET.length - 1 ? "iyi son" : `Bölüm ${this.gerek(j)}`, r.centerx, r.bottom - 9, GRI, 11, undefined, undefined, undefined, false);
+        yaz(j === IYI_Y ? "iyi son" : j === GIZLI_Y ? "GİZLİ" : `Bölüm ${this.gerek(j)}`, r.centerx, r.bottom - 9, GRI, 11, undefined, undefined, undefined, false);
       }
       this.kutular.push([r, j, null]);
     }
@@ -7264,7 +7315,7 @@ class Menuler extends Oyun {
     for (x of [plaka.x + 22, plaka.right - 22]) {
       Ciz.polygon(ekran, ALTIN, yildiz_noktalari(x, plaka.centery, 9, 5, 0.45, t * 1.5));
     }
-    this.buton("DEVAM ET", 350, 164, 300, 60, this.hikayeye_devam.bind(this), [190, 90, 30], 23, undefined, `Bölüm ${this.ilerleme} · ${eleman(BOSLAR, this.ilerleme - 1).ad}`);
+    this.buton("DEVAM ET", 350, 164, 300, 60, this.hikayeye_devam.bind(this), [190, 90, 30], 23, undefined, this.hikaye.acik ? `Bölüm ${this.hikaye.bolum} · ${eleman(BOSLAR, this.hikaye.bolum - 1).ad}` : "Yeni hikâye başlat");
     this.buton("OYNA", 350, 236, 300, 56, this.oyna.bind(this), [165, 36, 74], 27);
     for ([k, [yazi, is_]] of sirali([["Karakterler", this.karakterler.bind(this)], ["Yetenekler", this.yetenekler_menu.bind(this)], ["Grafik", (() => this.alt_menu("grafik"))], ["Ayarlar", (() => this.alt_menu("ayar"))], ["Kontroller", (() => this.alt_menu("kontroller"))], ["Nasıl Oynanır", (() => this.alt_menu("nasil"))], ["İstatistikler", (() => this.alt_menu("istatistik"))], ["Çıkış", this.cikis.bind(this)]])) {
       this.buton(yazi, 350 + mod(k, 2) * 154, 306 + Math.floor(k / 2) * 50, 146, 42, is_, yazi === "Grafik" ? [30, 110, 140] : yazi === "Çıkış" ? [80, 40, 60] : [82, 56, 170], 17);
@@ -7458,17 +7509,19 @@ class Menuler extends Oyun {
   /** Kontroller > Tuş atama: her eyleme iki klavye/fare tuşu, iki kol düğmesi */
   atama_ciz() {
     this.baslik_yaz("TUŞ ATAMA", 30, 30);
+    let bs = this.tus_sayfa === 2, TA = bs ? "tuslar_s" : "tuslar_ata", KA = bs ? "kol_s" : "kol_ata", EY = bs ? EYLEM_S : EYLEM;
+    if (!this.atanan) for (const [i, ad] of [[1, "3. ŞAHIS"], [2, "1. ŞAHIS"]]) this.buton(ad, i === 1 ? 24 : 136, 14, 106, 36, () => { this.tus_sayfa = i; efekt_sesi("tik", this.ses); }, this.tus_sayfa === i ? [176, 118, 30] : undefined, 15);
     let an = this.atanan, fare = fare_yeri();
     panel([22, 60, 956, 480], [18, 14, 36], 236, [130, 110, 200], 14);
     yaz("KLAVYE / FARE", 455, 76, ALTIN, 14, undefined, true);
     yaz("OYUN KOLU" + (Kol.var_ ? "  (bağlı)" : ""), 800, 76, Kol.var_ ? [150, 255, 180] : ALTIN, 14, undefined, true);
-    for (const [i, e] of sirali(EYLEMLER)) {
+    for (const [i, e] of sirali(Object.keys(EY))) {
       let y = 90 + i * 29.6;
       if (mod(i, 2) === 0) {
         Ciz.rect(ekran, [255, 255, 255, 10], [30, y, 940, 29], undefined, 6);
       }
-      yaz(EYLEM[e][0], 44, y + 4, BEYAZ, 16, false, true, 230);
-      for (const [n, [liste, yer, x, g]] of sirali([["tuslar_ata", 0, 290, 160], ["tuslar_ata", 1, 458, 160], ["kol_ata", 0, 640, 156], ["kol_ata", 1, 804, 156]])) {
+      yaz(EY[e][0], 44, y + 4, BEYAZ, 16, false, true, 230);
+      for (const [n, [liste, yer, x, g]] of sirali([[TA, 0, 290, 160], [TA, 1, 458, 160], [KA, 0, 640, 156], [KA, 1, 804, 156]])) {
         let r = new Rect(x, y + 2, g, 25), k = this[liste][e][yer];
         let sec = an && an[0] === liste && an[1] === e && an[2] === yer;
         let ust = !an && r.collidepoint(fare);
@@ -7481,11 +7534,11 @@ class Menuler extends Oyun {
       }
     }
     if (an) {
-      yaz(an[0] === "kol_ata" ? (Kol.var_ ? "Kolda bir düğmeye bas  ·  Esc: vazgeç  ·  Delete: boşalt" : "Oyun kolu bağlı değil: kolu tak ve bir düğmesine bas  ·  Esc: vazgeç") : "Yeni tuşa ya da fare düğmesine bas  ·  Esc: vazgeç  ·  Delete: boşalt", 500, 568, [255, 232, 160], 17, undefined, true);
+      yaz(an[0].startsWith("kol") ? (Kol.var_ ? "Kolda bir düğmeye bas  ·  Esc: vazgeç  ·  Delete: boşalt" : "Oyun kolu bağlı değil: kolu tak ve bir düğmesine bas  ·  Esc: vazgeç") : "Yeni tuşa ya da fare düğmesine bas  ·  Esc: vazgeç  ·  Delete: boşalt", 500, 568, [255, 232, 160], 17, undefined, true);
       return;
     }
     this.buton("Geri", 60, 550, 150, 38, this.geri.bind(this));
-    this.buton("Varsayılana dön", 226, 550, 210, 38, (() => { this.tuslar_ata = varsayilan(2); this.kol_ata = varsayilan(3); this.sakla(); efekt_sesi("al", this.ses); }), [170, 30, 50], 16);
+    this.buton("Varsayılana dön", 226, 550, 210, 38, (() => { this[TA] = bs ? varsayilan3(2) : varsayilan(2); this[KA] = bs ? varsayilan3(3) : varsayilan(3); this.sakla(); efekt_sesi("al", this.ses); }), [170, 30, 50], 16);
     this.buton(this.titresim ? "Kol titreşimi: Açık" : "Kol titreşimi: Kapalı", 452, 550, 210, 38, (() => { this.degistir("titresim"); Kol.titre(0.7, 0.3); }), this.titresim ? [30, 120, 75] : [110, 45, 60], 16);
     yaz("Aynı tuşu seçersen yer değiştirirler.", 820, 569, GRI, 14, undefined, undefined, 290);
   }
@@ -7504,7 +7557,7 @@ class Menuler extends Oyun {
         this.sakla();
       }
       this.atanan = null;
-    } else if (liste === "tuslar_ata") {
+    } else if (liste.startsWith("tuslar")) {
       Kumanda.ata(this, liste, e, yer, tus ?? 330 + fare);
       this.atanan = null;
       efekt_sesi("al", this.ses);
@@ -7515,6 +7568,7 @@ class Menuler extends Oyun {
 
   // ---------- diğer ekranlar ----------
   ayar_ciz() {
+    if (this.dil_sayfa) return this.dil_ciz();
     this.baslik_yaz("AYARLAR", 34, 34);
     panel([250, 70, 500, 476], undefined, undefined, [130, 110, 200]);
     let y = 78;
@@ -7537,6 +7591,12 @@ class Menuler extends Oyun {
       y += 44;
     }
     y -= 4;
+    this.buton("Dil / Language", 34, 78, 200, 44, () => { this.dil_sayfa = true; efekt_sesi("tik", this.ses); }, [30, 110, 140], 18, undefined, DILLER[this.dil]);
+    panel([34, 134, 200, 100], undefined, undefined, [130, 110, 200]);
+    yaz("1. şahıs fare hızı", 134, 154, BEYAZ, 15);
+    this.buton("−", 46, 176, 44, 40, () => { this.hassas = Math.max(20, this.hassas - 10); this.sakla(); }, undefined, 22);
+    yaz(`%${this.hassas}`, 134, 196, ALTIN, 19, undefined, true);
+    this.buton("+", 178, 176, 44, 40, () => { this.hassas = Math.min(300, this.hassas + 10); this.sakla(); }, undefined, 22);
     this.buton("Grafik...", 270, y + 6, 130, 40, (() => this.kontrol_ac("grafik")), [30, 110, 140], 17);
     this.buton("Kontroller...", 410, y + 6, 130, 40, this.kontrol_ac.bind(this), undefined, 17);
     this.buton(this.sifir_onay ? "Emin misin? Evet, sil" : "İlerlemeyi sıfırla", 550, y + 6, 168, 40, this.sifir_onay ? this.sifirla.bind(this) : this.sifir_sor.bind(this), [170, 30, 50], 16, !savasta);
@@ -7567,7 +7627,7 @@ class Menuler extends Oyun {
   nasil_ciz() {
     this.baslik_yaz("NASIL OYNANIR", 34, 34);
     panel([110, 74, 780, 456], undefined, undefined, [130, 110, 200]);
-    let metin = [["Amaç", "Altı elementin efendilerini yen, tanrılara meydan oku, Yaratıcı Kayra'ya ulaş."], ["Zıpla", Kumanda.metin("Boşluk ile zıpla, platformlara çık, S ile in. Kanatlı karakterler Boşluk basılıyken uçar.")], ["Hareketler", Kumanda.metin("Ctrl eğil ve kay, Shift sıyrıl, havada ya da duvarda Boşluk: ters takla. Hasar alınca koruma YOK!")], ["Kombolar", Kumanda.ad("yumruk") + " yumruk, " + Kumanda.ad("tekme") + " tekme. Sırayla basınca kombo olur: Kontroller > Kombolar."], ["Yetenek", "3 normal + 1 ulti seç. Hepsi nişan aldığın yere gider."], ["Güç", "Her karakterin kendine özel bir gücü vardır."], ["Uyarılar", "Kırmızı çizgi, daire ya da şerit: kaç! Alçak lazerin üstünden zıpla, yükseğinde yerde kal."], ["Bosslar", "Canı yarıya inen boss ÖFKELENİR ve hızlanır."], ["Kutular", "Ateş edip kır: can, 2 kat hasar, hız, hazır yetenek ya da BOMBA çıkar (bosslara da vurur)."], ["İlerleme", "Boss yere yıkılınca yol açılır: ileri yürü, ışıklı kapıdan geç, yeni bölüm başlar."], ["Seviye", "Kazandıkça karakterin seviye atlar: daha çok can ve hasar."], ["Kolay mod", "Kolay zorlukta bir kereliğine gökyüzünden yardım gelebilir..."]];
+    let metin = [["Amaç", "Altı elementin efendilerini yen, tanrılara meydan oku, Yaratıcı Kayra'ya ulaş."], ["Zıpla", Kumanda.metin("Boşluk ile zıpla, platformlara çık, S ile in. Kanatlı karakterler Boşluk basılıyken uçar.")], ["Hareketler", Kumanda.metin("Ctrl eğil ve kay, Shift sıyrıl, havada ya da duvarda Boşluk: ters takla. Hasar alınca koruma YOK!")], ["Kombolar", Kumanda.ad("yumruk") + ": " + T_("Yumruk") + ", " + Kumanda.ad("tekme") + ": " + T_("Tekme") + ". " + T_("Sırayla bas, kombo olur (Kontroller > Kombolar)")], ["Yetenek", "3 normal + 1 ulti seç. Hepsi nişan aldığın yere gider."], ["Güç", "Her karakterin kendine özel bir gücü vardır."], ["Uyarılar", "Kırmızı çizgi, daire ya da şerit: kaç! Alçak lazerin üstünden zıpla, yükseğinde yerde kal."], ["Bosslar", "Canı yarıya inen boss ÖFKELENİR ve hızlanır."], ["Kutular", "Ateş edip kır: can, 2 kat hasar, hız, hazır yetenek ya da BOMBA çıkar (bosslara da vurur)."], ["İlerleme", "Boss yere yıkılınca yol açılır: ileri yürü, ışıklı kapıdan geç, yeni bölüm başlar."], ["Seviye", "Kazandıkça karakterin seviye atlar: daha çok can ve hasar."], ["Kolay mod", "Kolay zorlukta bir kereliğine gökyüzünden yardım gelebilir..."]];
     for (const [k, [b, a]] of sirali(metin)) {
       let y = 94 + k * 38;
       panel([126, y - 15, 128, 30], [70, 48, 130], 255, undefined, 8);
@@ -7614,7 +7674,7 @@ class Menuler extends Oyun {
       return this.grafik_ciz();
     }
     if (d === "duraklat" || ["ayar", "kontroller"].includes(d) && this.onceki === "duraklat" || d === "kontroller" && this.onceki === "ayar" && this.ayar_oncesi === "duraklat") {
-      this.savas_ciz(undefined, false);
+      this.s3 ? this.s3.ciz(false) : this.savas_ciz(undefined, false);
       panel([0, 0, W, H], [6, 4, 16], 190, undefined, 0);
     } else {
       this.arka_plan(true);
@@ -7632,7 +7692,7 @@ class Menuler extends Oyun {
     if (d === "istatistik") {
       return this.istatistik_ciz();
     }
-    let geri_var = ["modlar", "zorluk", "bolumler", "kostum", "harita"].includes(d);
+    let geri_var = ["modlar", "gorus", "zorluk", "bolumler", "kostum", "harita"].includes(d);
     if (d === "duraklat") {
       this.baslik_yaz("DURAKLATILDI", 100);
       for ([k, [yazi, is_, rk]] of sirali([["DEVAM", this.devam_et.bind(this), [30, 130, 75]], ["Yeniden Başla", this.baslat.bind(this), [82, 56, 170]], ["Karakter / yetenek değiştir", this.tekrar_hazirlan.bind(this), [82, 56, 170]], ["Kontroller", (() => this.alt_menu("kontroller")), [82, 56, 170]], ["Ayarlar", (() => this.alt_menu("ayar")), [82, 56, 170]], ["Ana Menü", (() => this.git("menu")), [130, 40, 60]]])) {
@@ -7647,8 +7707,11 @@ class Menuler extends Oyun {
       for ([k, [a, m, alt, rk]] of sirali(dizi(modlar))) {
         this.buton(a, 320, 100 + k * 84, 360, 70, ((m) => () => this.mod_sec(m))(m), rk, 23, undefined, alt);
       }
+    } else if (d === "gorus") {
+      this.gorus_ciz();
     } else if (d === "zorluk") {
       this.baslik_yaz("ZORLUK", 70);
+      if (this.mod === "hikaye") yaz("Bakış açısı ve zorluk bu hikâye bitene kadar değiştirilemez.", 500, 112, [255, 220, 150], 16);
       for ([k, z] of sirali(ZORLUK)) {
         this.buton(z[0], 320, 140 + k * 105, 360, 84, ((k) => () => this.zor_sec(k))(k), [[30, 130, 75], [180, 120, 30], [165, 36, 60]][k], 26, undefined, `düşman canı %${Math.trunc(z[1] * 100)}  ·  hasarı %${Math.trunc(z[2] * 100)}  ·  saldırı hızı %${yuvarla(z[3] * 100)}`);
       }
@@ -7657,7 +7720,7 @@ class Menuler extends Oyun {
       fare = fare_yeri();
       bilgi = null;
       for (let i = 0; i < 30; i++) {
-        ac = i < this.ilerleme;
+        ac = i < (this.hikaye.acik ? this.hikaye.bolum : this.ilerleme);
         x = 30 + mod(i, 5) * 190; y = 68 + Math.floor(i / 5) * 78;
         this.buton("", x, y, 180, 70, (() => this.bolum_sec(i + 1)), koyu(ELEMENT[Math.floor(i / 5)][1], mod(i, 5) < 4 ? 0.55 : 0.35), undefined, ac);
         ciz_orta(boss_sprite(i, mod(i, 5) < 4 ? 66 : 74, 0), x + 34, y + 36);
@@ -7671,8 +7734,9 @@ class Menuler extends Oyun {
           bilgi = i;
         }
       }
+      if (bilgi == null && this.hikaye.acik) yaz(`${this.hikaye.gorus ? "1. ŞAHIS" : "3. ŞAHIS"}  ·  ${ZORLUK[this.hikaye.zorluk][0]}  ·  hikâye bitene kadar kilitli`, 500, 538, ALTIN, 16, undefined, true);
       if (bilgi != null) {
-        yaz(bilgi < this.ilerleme ? `${eleman(BOSLAR, bilgi).ad}` : "Kilitli: önceki bölümü geç", 500, 538, acik(eleman(ELEMENT, Math.floor(bilgi / 5))[1], 0.2), 18, undefined, true);
+        yaz(bilgi < (this.hikaye.acik ? this.hikaye.bolum : this.ilerleme) ? `${eleman(BOSLAR, bilgi).ad}` : "Kilitli: önceki bölümü geç", 500, 538, acik(eleman(ELEMENT, Math.floor(bilgi / 5))[1], 0.2), 18, undefined, true);
       }
     } else if (d === "kostum") {
       this.baslik_yaz("KARAKTERİNİ SEÇ", 30, 30);
@@ -7707,13 +7771,8 @@ class Menuler extends Oyun {
       yaz(`Hız %${Math.trunc(g[3] * 100)}   ·   Atış gücü ${Math.trunc(dps)}   ·   Zırh %${Math.trunc(g[7] * 100)}`, 500, 527, BEYAZ, 14);
     } else if (d === "harita") {
       this.baslik_yaz("HARİTA VE RAKİP", 36, 34);
-      for ([k, e] of sirali(ELEMENT)) {
-        x = 30 + mod(k, 3) * 180; y = 82 + Math.floor(k / 3) * 116;
-        ciz_boy(arena(k), x, y, 170, 102);
-        let secili = k === this.harita;
-        Ciz.rect(ekran, secili ? ALTIN : [110, 96, 150], [x, y, 170, 102], secili ? 5 : 2);
-        yaz(e[0], x + 85, y + 86, BEYAZ, 18, undefined, true);
-        this.dugmeler.push([new Rect(x, y, 170, 102), ((k) => () => this["harita"] = k)(k)]);
+      for (k = 0; k < YENI_ARENA + YENI_SAYI; k++) {
+        this.buton(ARENA3[k].ad, 30 + mod(k, 2) * 176, 80 + Math.floor(k / 2) * 46, 168, 40, ((k) => () => { this.harita = k; efekt_sesi("tik", this.ses); })(k), k === this.harita ? [176, 118, 30] : koyu(ELEMENT[ARENA3[k].e][1], 0.55), 17);
       }
       this.rakip = mod(this.rakip, this.mod === "yaratici" ? 46 : 45);
       let b = BOSLAR[this.rakip];
@@ -7727,7 +7786,7 @@ class Menuler extends Oyun {
       this.buton("›", 914, 230, 46, 56, (() => this.rakip_sec(1)), undefined, 30);
       this.buton("« 5", 600, 300, 46, 34, (() => this.rakip_sec(-5)), undefined, 15);
       this.buton("5 »", 914, 300, 46, 34, (() => this.rakip_sec(5)), undefined, 15);
-      this.buton("KARAKTER SEÇ", 140, 340, 300, 66, (() => this.git("kostum")), [30, 130, 75], 23);
+      this.buton("KARAKTER SEÇ", 640, 462, 280, 62, (() => this.git("kostum")), [30, 130, 75], 23);
     } else {
       let t = this.saat_t;
       if (d === "sonuc") {
@@ -7747,7 +7806,7 @@ class Menuler extends Oyun {
       } else {
         this.baslik_yaz("KAYBETTİN", 90, 54);
         yaz("Element seni yuttu... ama hikaye bitmedi.", 500, 160, BEYAZ, 20);
-        ciz_orta(boss_sprite(!this.ekstrem() ? this.bolum - 1 : 4, 180, 4), 500, 284);
+        ciz_orta(boss_sprite(this.s3 ? this.s3.ana : !this.ekstrem() ? this.bolum - 1 : 4, 180, 4), 500, 284);
         this.buton("TEKRAR DENE", 340, 392, 320, 60, this.baslat.bind(this), [165, 36, 74], 23);
         this.buton("Karakter / yetenek değiştir", 340, 464, 320, 44, this.tekrar_hazirlan.bind(this), undefined, 17);
         this.buton("Ana Menü", 410, 522, 180, 40, (() => this.git("menu")), undefined, 17);
@@ -7778,6 +7837,10 @@ class Menuler extends Oyun {
       Konus.laf(dt, this);
     } else if (d === "giris") {
       this.giris_guncelle(dt);
+    } else if (d === "sahis") {
+      this.s3.guncelle(dt);
+    } else if (d === "sahne3") {
+      this.sahne3.guncelle(dt);
     } else if (["thor", "yok"].includes(d)) {
       this.kare_t += dt;
     } else if (d === "ulti") {
@@ -7808,13 +7871,18 @@ class Menuler extends Oyun {
       this.thor_ciz();
     } else if (d === "yok") {
       this.yok_ciz();
+    } else if (d === "sahis") {
+      this.s3.ciz();
+    } else if (d === "sahne3") {
+      this.dugmeler = [];
+      this.sahne3.ciz();
     } else if (d === "diyalog") {
       this.diyalog_ciz(dt);
     } else {
       this.menu_ciz(dt);
     }
     if (d !== this.son_durum) {
-      let sakin = ["oyun", "ulti", "duraklat"];
+      let sakin = ["oyun", "ulti", "duraklat", "sahis"];
       if (!(sakin.includes(d) && [...sakin, "diyalog"].includes(this.son_durum))) {
         this.gecis = 0.22;
       }
@@ -7860,7 +7928,7 @@ class Menuler extends Oyun {
       ciz_orta(boss_sprite(this.bolum - 1, 250, 0), 700, 270);
       ad = b.ad; rk = b.renk;
     }
-    this.konusma_kutusu(ad, rk, m.slice(0, Math.trunc(this.harf)), 420);
+    this.konusma_kutusu(ad, rk, Dil.kes(m, this.harf), 420);
     yaz(Kol.aktif ? Kol.dugme_adi(0) + ": ilerle" : "Z / ENTER / TIK", 820, 554, BEYAZ, 14);
   }
 
@@ -7881,6 +7949,10 @@ class Menuler extends Oyun {
     let ileri = [TUS.z, TUS.RETURN, TUS.KP_ENTER].includes(tus) || fare === 1;
     if (tus === TUS.F11) {
       this.degistir("tam");
+    } else if (d === "sahis") {
+      this.s3.olay(e);
+    } else if (d === "sahne3") {
+      this.sahne3.olay(e, dolu(ileri) || tus === TUS.SPACE, tus);
     } else if (d === "diyalog") {
       if (dolu(ileri) || tus === TUS.SPACE) {
         this.ilerle();
@@ -8042,7 +8114,7 @@ sinif_verisi(Menuler, {
   ses_durum: "menu",
   kombo_bak: 0,
   kombo_t: 0,
-  SAVAS_DURUMLARI: ["oyun", "giris", "ulti", "thor", "diyalog", "duraklat"],
+  SAVAS_DURUMLARI: ["sahis", "sahne3", "oyun", "giris", "ulti", "thor", "diyalog", "duraklat"],
   son_durum: "",
   ayar_oncesi: "menu",
   uyari: null,

@@ -26,6 +26,7 @@ const SESLER = {
   tik: [0.04, 700, 900, 0, 2200], harf: [0.03, 420, 420, 0, 1500], kazan: [0.6, 390, 790, 0, 3800], zipla: [0.14, 260, 620, 0, 1700],
   inis: [0.12, 130, 50, 0.6, 2600], kac: [0.16, 900, 250, 0.5, 1900], takla: [0.2, 380, 820, 0.25, 1700], savur: [0.08, 640, 220, 0.55, 1500],
   yumruk: [0.1, 210, 70, 0.55, 3600], kombo: [0.28, 520, 1040, 0, 2600], al: [0.24, 520, 1240, 0, 2400], kapi: [1.1, 90, 620, 0.15, 4000],
+  run: [0.13, 520, 1500, 0, 1700], runtamam: [0.32, 660, 1760, 0, 2600], isabet: [0.05, 1500, 900, 0.1, 1500], kafa: [0.12, 1900, 2600, 0, 2200], bos: [0.1, 220, 160, 0, 1600], zehir: [1.6, 300, 40, 0.3, 4200], kahkaha: [0.9, 900, 380, 0.05, 2600], kalp: [0.16, 70, 45, 0.1, 6000],
 };
 
 function efekt_sesi(tur, ses) {
@@ -112,7 +113,7 @@ const _KOD = { Space: 32, Enter: 13, Escape: 27, ArrowUp: 300, ArrowDown: 301, A
 for (let i = 0; i < 10; i++) _KOD["Digit" + i] = _KOD["Numpad" + i] = 48 + i;
 
 /** o an basılı tuşlar, fare düğmeleri (sol, orta, sağ) ve fare yeri */
-const girdi = { tuslar: new Uint8Array(400), fareler: [0, 0, 0], fare: [500, 300] };
+const girdi = { tuslar: new Uint8Array(400), fareler: [0, 0, 0], fare: [500, 300], dx: 0, dy: 0 };
 const olaylar = [];
 
 function _tus_no(e) {
@@ -140,6 +141,8 @@ function giris_kur() {
   });
   const yer = e => { girdi.fare = fare_cevir(e.clientX, e.clientY); return girdi.fare; };
   addEventListener("pointermove", yer);
+  addEventListener("mousemove", e => { if (Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) { girdi.dx += e.movementX; girdi.dy += e.movementY; } });
+  document.addEventListener("pointerlockchange", () => { if (!document.pointerLockElement && oyun?.durum === "sahis" && !Kol.aktif && !window.TEST) oyun.durum = "duraklat"; });
   addEventListener("pointerdown", e => {
     if (e.target !== tuval && e.target !== document.body) return;
     ses_ac();
@@ -155,9 +158,9 @@ function giris_kur() {
   });
   addEventListener("wheel", e => { e.preventDefault(); olaylar.push({ type: OLAY.MOUSEWHEEL, y: -Math.sign(e.deltaY) }); }, { passive: false });
   addEventListener("contextmenu", e => e.preventDefault());
-  addEventListener("blur", () => { girdi.tuslar.fill(0); girdi.fareler.fill(0); if (oyun && oyun.durum === "oyun" && !window.TEST) oyun.durum = "duraklat"; });
+  addEventListener("blur", () => { girdi.tuslar.fill(0); girdi.fareler.fill(0); if (oyun && ["oyun", "sahis"].includes(oyun.durum) && !window.TEST) oyun.durum = "duraklat"; });
   addEventListener("beforeunload", e => {                   // yanlışlıkla Ctrl+W: tarayıcı önce sorar
-    if (oyun && !oyun.cikti && ["oyun", "giris", "diyalog", "duraklat"].includes(oyun.durum)) e.preventDefault();
+    if (oyun && !oyun.cikti && ["oyun", "sahis", "sahne3", "giris", "diyalog", "duraklat"].includes(oyun.durum)) e.preventDefault();
   });
   document.addEventListener("fullscreenchange", () => {
     if (oyun && oyun.tam !== !!document.fullscreenElement) { oyun.tam = !!document.fullscreenElement; oyun.sakla(); }

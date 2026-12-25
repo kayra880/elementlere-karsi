@@ -2,7 +2,11 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0c081c">
 <title>Elementlere Karşı</title>
 <meta name="description" content="Elementlere Karşı: tarayıcıda oynanan 3D boss savaşı oyunu. Direct by Kayra Özyer.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23241040'/><path d='M18 3 7 18h7l-2 11 13-16h-8z' fill='%23ffd054'/></svg>">
@@ -12,7 +16,32 @@
   canvas { display: block; cursor: default; }
   #bekle, #mesaj { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; white-space: pre-line;
     color: #ffe8a0; font: 600 20px "Segoe UI", Verdana, sans-serif; background: #0c081c; }
+  #bekle { z-index: 9; } #mesaj { z-index: 30; }
   #bekle[hidden], #mesaj[hidden] { display: none; }
+  /* açılış: 1. oyun / 2. oyun */
+  #secim { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: min(3vh, 26px); box-sizing: border-box;
+    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); overflow: auto; touch-action: pan-y;
+    color: #f6ecd8; font: 500 17px/1.4 "Segoe UI", Roboto, Arial, sans-serif; background: #0b0911; }
+  #secim[hidden] { display: none; }
+  #secim h1 { margin: 0; font: 700 clamp(24px, 6.4vh, 58px)/1.05 "Palatino Linotype", Palatino, Georgia, serif; color: #ffcf6b; text-align: center; text-wrap: balance; }
+  #secim_soru { margin: 0; font-size: clamp(14px, 2.7vh, 22px); text-align: center; color: #d9cfe6; }
+  .kartlar { display: grid; grid-template-columns: 1fr 1fr; gap: min(3vw, 30px); width: min(1160px, 100%); }
+  .kart { position: relative; display: block; padding: 0; border: 3px solid #3b3350; border-radius: 14px; overflow: hidden; aspect-ratio: 16 / 9.6; max-height: 58vh; width: 100%; background: #17121f; color: inherit; font: inherit; text-align: start; cursor: pointer; touch-action: manipulation; }
+  .kart i { position: absolute; inset: 0; background: 50% 70% / cover no-repeat; transition: transform .5s; }
+  .kart div { position: absolute; inset: auto 0 0 0; padding: 11% 5% 3.5%; background: linear-gradient(transparent, rgba(6, 4, 12, .6) 45%, rgba(6, 4, 12, .9)); }
+  .kart b { display: block; font: 700 clamp(20px, 4.6vh, 40px)/1.1 "Palatino Linotype", Palatino, Georgia, serif; color: #fff4da; }
+  .kart span { display: block; margin-top: 4px; font-size: clamp(12px, 2.3vh, 18px); color: #e6dcf2; }
+  .kart:hover, .kart:focus-visible, .kart:focus { border-color: #ffcf6b; outline: none; }
+  .kart:hover i, .kart:focus i { transform: scale(1.04); }
+  #kart2:hover, #kart2:focus { border-color: #ff7a3c; }
+  #secim_ipucu { margin: 0; font-size: clamp(12px, 2.2vh, 16px); color: #b9adca; text-align: center; }
+  #secim_ipucu.hata { color: #ffb09a; font-weight: 700; }
+  #secim_yukle { display: none; width: min(560px, 90%); text-align: center; color: #ffd9a0; }
+  #secim_yukle div { height: 12px; margin-top: 8px; border-radius: 6px; background: #2a2238; overflow: hidden; }
+  #secim_cubuk { display: block; height: 100%; width: 3%; border-radius: 6px; background: #ff8a3c; transition: width .3s; }
+  #secim.yukle #secim_yukle { display: block; } #secim.yukle #secim_ipucu { display: none; } #secim.yukle .kart { pointer-events: none; } #secim.yukle #kart1 { opacity: .35; }
+  @media (max-aspect-ratio: 1/1) { .kartlar { grid-template-columns: 1fr; } .kart { max-height: 34vh; } }
+  @media (prefers-reduced-motion: reduce) { .kart i, #secim_cubuk { transition: none; } }
 </style>
 </head>
 <body>
@@ -20,6 +49,16 @@
 <div id="bekle">Elementlere Karşı hazırlanıyor...
 İlk açılış, ekran kartına göre biraz sürebilir.</div>
 <div id="mesaj" role="alert" hidden></div>
+<main id="secim" hidden>
+  <h1>Elementlere Karşı</h1>
+  <p id="secim_soru">Hangi oyunu oynamak istersin?</p>
+  <div class="kartlar">
+    <button class="kart" id="kart1" type="button"><i></i><div><b>1. OYUN</b><span></span></div></button>
+    <button class="kart" id="kart2" type="button"><i></i><div><b>2. OYUN</b><span></span></div></button>
+  </div>
+  <p id="secim_ipucu"></p>
+  <div id="secim_yukle" role="status"><span id="secim_bilgi"></span><div><i id="secim_cubuk"></i></div></div>
+</main>
 <noscript>Bu oyun için JavaScript açık olmalı.</noscript>
 <script src="js/cekirdek.js"></script>
 <script src="js/golge.js"></script>
@@ -40,6 +79,9 @@
 <script src="js/dil.js"></script>
 <script src="js/sahis.js"></script>
 <script src="js/sahis_sahne.js"></script>
+<script src="js/secim_resim.js"></script>
+<script src="js/secim.js"></script>
+<script src="js/dokunma.js"></script>
 <script src="js/basla.js"></script>
 </body>
 </html>

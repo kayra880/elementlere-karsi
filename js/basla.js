@@ -40,7 +40,7 @@ async function ana() {
     koptu = true;
     if (window.TEST) return;
     const son = +sessionStorage.getItem("koptu") || 0;
-    sessionStorage.setItem("koptu", Date.now());
+    sessionStorage.setItem("koptu", Date.now()); sessionStorage.setItem("tekrar", "1");      // aynı oyun yeniden açılır
     if (Date.now() - son < 60000) return hata_goster("ekran kartı bağlantısı koptu. Grafik ekranından daha düşük bir kalite seçmeyi dene.");
     oyun.sakla();
     oyun.cikti = true;
@@ -48,6 +48,9 @@ async function ana() {
   });
   yukleniyor(0.1);
   await bir_kare();
+  if (window.OYUN2) {                                       // 2. oyunun zemin ve duvar dokuları
+    try { await G2.zeminler(v => { if (!window.TEST) yukleniyor(0.1 + v * 0.85); }); G2.hazir = true; } catch (h) { return hata_goster(h); }
+  }
   oyun = new Menuler();
   oyun.kare(0);                                             // ilk karede menünün çizimleri hazırlanır
   M.goster();
@@ -67,4 +70,4 @@ async function ana() {
   };
   requestAnimationFrame(kare);
 }
-ana();
+if (window.TEST) ana(); else Secim.goster();

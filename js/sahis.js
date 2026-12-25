@@ -42,7 +42,7 @@ class Sahis {
   }
 
   static kilitle() {
-    if (window.TEST || Kol.aktif || document.pointerLockElement === tuval) return;
+    if (window.TEST || Kol.aktif || document.pointerLockElement === tuval || typeof Dokun !== "undefined" && Dokun.aktif) return;
     try { const p = tuval.requestPointerLock?.({ unadjustedMovement: false }); p?.catch?.(() => {}); } catch { /* kilit yoksa fare yine de çalışır */ }
     if (document.fullscreenElement) navigator.keyboard?.lock?.(["KeyW", "Escape"]).catch?.(() => {});
   }
@@ -704,7 +704,7 @@ class Sahis {
 
   // ---------------- gösterge ----------------
   hud() {
-    const o = this.o, t = this.t, S = S3;
+    const o = this.o, t = this.t, S = S3, dk = typeof Dokun !== "undefined" && Dokun.aktif, cy = dk ? -506 : 0;   // telefonda alt köşeler parmaklara kalır
     for (const s of this.sayi) { const q = S.ekrana(s.p[0], s.p[1] - s.t * 90, s.p[2]); if (q) { const p = Math.min(1, s.t * 9), b = (s.kafa ? 27 : 20) * (0.7 + 0.5 * p - 0.2 * p * p) * sinirla(700 / q[2], 0.7, 1.4); yaz(String(Math.max(1, Math.round(s.h))), q[0], q[1], s.t > 0.65 ? koyu(s.c, 0.3) : s.c, Math.trunc(b), undefined, true); } }
     // nişangâh
     if (!this.run) {
@@ -715,16 +715,18 @@ class Sahis {
     for (const [a, k] of this.yonler) { const f = -(a - this.yon) - Math.PI / 2, x = 500 + Math.cos(f) * 130, y = 300 + Math.sin(f) * 130, n = [Math.cos(f), Math.sin(f)]; Ciz.polygon(ekran, [255, 50, 40, 220 * k], [[x + n[0] * 24, y + n[1] * 24], [x - n[1] * 34, y + n[0] * 34], [x + n[0] * 9, y + n[1] * 9], [x + n[1] * 34, y - n[0] * 34]]); }
     // boss çubuğu
     const B = this.boslar.filter(b => !b.sahte);
-    B.forEach((b, i) => { const y = 16 + i * 46; b.gc = b.gc == null ? 1 : b.gc + (b.can / b.maks - b.gc) * 0.06; yaz(b.B.ad, 500, y + 6, acik(b.renk, 0.25), 20, undefined, true); panel([250, y + 20, 500, 16], [10, 8, 20], 220, acik(b.renk, 0.1), 8); Ciz.rect(ekran, [255, 240, 200], [253, y + 23, 494 * b.gc, 10], 0, 5); Ciz.rect(ekran, b.ofke ? [255, 60, 50] : b.renk, [253, y + 23, 494 * Math.max(0, b.can / b.maks), 10], 0, 5); for (const k of b.big ? [0.25, 0.5] : [0.5]) Ciz.line(ekran, BEYAZ, [253 + 494 * k, y + 22], [253 + 494 * k, y + 34], 2); });
+    if (B.length > 2) B.forEach((b, i) => { const x = (dk ? 292 : 206) + i % 3 * (dk ? 152 : 200), g = dk ? 140 : 188, y = 12 + Math.floor(i / 3) * 36, p = Math.max(0, b.can / b.maks); b.gc = b.gc == null ? 1 : b.gc + (p - b.gc) * 0.06; yaz(b.B.ad, x + g / 2, y + 6, acik(b.renk, 0.25), 13, undefined, true, g); panel([x, y + 15, g, 12], [10, 8, 20], 220, acik(b.renk, 0.1), 6); Ciz.rect(ekran, [255, 240, 200], [x + 2, y + 17, (g - 4) * b.gc, 8], 0, 4); Ciz.rect(ekran, b.ofke ? [255, 60, 50] : b.renk, [x + 2, y + 17, (g - 4) * p, 8], 0, 4); });
+    else if (dk) B.forEach((b, i) => { const y = 12 + i * 42, p = Math.max(0, b.can / b.maks); b.gc = b.gc == null ? 1 : b.gc + (p - b.gc) * 0.06; yaz(b.B.ad, 505, y + 6, acik(b.renk, 0.25), 18, undefined, true, 400); panel([290, y + 18, 430, 15], [10, 8, 20], 220, acik(b.renk, 0.1), 8); Ciz.rect(ekran, [255, 240, 200], [293, y + 21, 424 * b.gc, 9], 0, 4); Ciz.rect(ekran, b.ofke ? [255, 60, 50] : b.renk, [293, y + 21, 424 * p, 9], 0, 4); });
+    else B.forEach((b, i) => { const y = 16 + i * 46; b.gc = b.gc == null ? 1 : b.gc + (b.can / b.maks - b.gc) * 0.06; yaz(b.B.ad, 500, y + 6, acik(b.renk, 0.25), 20, undefined, true); panel([250, y + 20, 500, 16], [10, 8, 20], 220, acik(b.renk, 0.1), 8); Ciz.rect(ekran, [255, 240, 200], [253, y + 23, 494 * b.gc, 10], 0, 5); Ciz.rect(ekran, b.ofke ? [255, 60, 50] : b.renk, [253, y + 23, 494 * Math.max(0, b.can / b.maks), 10], 0, 5); for (const k of b.big ? [0.25, 0.5] : [0.5]) Ciz.line(ekran, BEYAZ, [253 + 494 * k, y + 22], [253 + 494 * k, y + 34], 2); });
     if (B.length === 1) { const b = B[0], q = S.ekrana(b.x, b.y - b.boy * 0.5, b.z); if (!q || q[0] < 0 || q[0] > W) { let f = Math.atan2(b.x - this.x, b.z - this.z) - this.yon; f = Math.atan2(Math.sin(f), Math.cos(f)); const x = f > 0 ? 40 : 960, k = f > 0 ? -1 : 1, p = Math.sin(t * 8) * 5; Ciz.polygon(ekran, b.renk, [[x + k * (18 + p), 300], [x - k * 8 + k * p, 282], [x + k * p, 300], [x - k * 8 + k * p, 318]]); } }
     // can, odak
     const cn = this.can / this.tavan, r = cn > 0.5 ? [70, 215, 110] : cn > 0.25 ? [240, 180, 50] : [240, 60, 60];
-    panel([18, 536, 250, 50], [10, 8, 22], 200, acik(this.renk, 0.2), 14); Ciz.rect(ekran, [255, 230, 200], [30, 556, 226 * this.can_g, 16], 0, 7); Ciz.rect(ekran, r, [30, 556, 226 * cn, 16], 0, 7); yaz(`${Math.ceil(this.can)} / ${this.tavan}`, 143, 564, BEYAZ, 14, undefined, true); yaz(KARAKTER[o.kostum][0], 32, 538, acik(this.renk, 0.4), 13, false, true);
-    Ciz.rect(ekran, [20, 26, 50], [30, 577, 226, 4], 0, 2); Ciz.rect(ekran, [110, 210, 255], [30, 577, 226 * this.odak, 4], 0, 2);
-    const E = Object.entries({ [T_("YANIYOR")]: this.etki.yan, [T_("YAVAŞ")]: this.etki.yavas, [T_("DONDU")]: this.etki.don, [T_("ZEHİR")]: this.etki.zehir, [T_("2 KAT HASAR")]: this.buff.guc || this.buff[6], [T_("KALKAN")]: this.buff[1], ...Object.fromEntries([7, 11, 12, 13, 15, 17].map(i => [T_(GUC[i][0]), this.buff[i]])) }).filter(e => e[1] > 0); E.forEach(([m], i) => yaz(m, 30, 516 - i * 18, [255, 200, 140], 14, false, true));
+    panel([18, 536 + cy, 250, 50], [10, 8, 22], 200, acik(this.renk, 0.2), 14); Ciz.rect(ekran, [255, 230, 200], [30, 556 + cy, 226 * this.can_g, 16], 0, 7); Ciz.rect(ekran, r, [30, 556 + cy, 226 * cn, 16], 0, 7); yaz(`${Math.ceil(this.can)} / ${this.tavan}`, 143, 564 + cy, BEYAZ, 14, undefined, true); yaz(KARAKTER[o.kostum][0], 32, 538 + cy, acik(this.renk, 0.4), 13, false, true);
+    Ciz.rect(ekran, [20, 26, 50], [30, 577 + cy, 226, 4], 0, 2); Ciz.rect(ekran, [110, 210, 255], [30, 577 + cy, 226 * this.odak, 4], 0, 2);
+    const E = Object.entries({ [T_("YANIYOR")]: this.etki.yan, [T_("YAVAŞ")]: this.etki.yavas, [T_("DONDU")]: this.etki.don, [T_("ZEHİR")]: this.etki.zehir, [T_("2 KAT HASAR")]: this.buff.guc || this.buff[6], [T_("KALKAN")]: this.buff[1], ...Object.fromEntries([7, 11, 12, 13, 15, 17].map(i => [T_(GUC[i][0]), this.buff[i]])) }).filter(e => e[1] > 0); E.forEach(([m], i) => yaz(m, 30, dk ? 88 + i * 18 : 516 - i * 18, [255, 200, 140], 14, false, true));
     // yetenek yuvaları: rünleriyle
     for (let i = 0; i < 5; i++) {
-      const j = i < 4 ? o.kusam[i] : -1, x = 372 + i * 122, y = 530, k = i < 4 ? this.bs[i] : this.guc_b, tam = i < 4 ? (j >= 0 ? YET[j][2] * (i === 3 ? 1.6 : 1) * 0.8 : 1) : GUC[o.kostum][2], hz = k <= 0 && (i === 4 || j >= 0);
+      const j = i < 4 ? o.kusam[i] : -1, x = dk ? 752 + (i % 2) * 122 - (i > 3 ? 122 : 0) : 372 + i * 122, y = dk ? 66 + Math.floor(i / 2) * 63 - (i > 3 ? 126 : 0) : 530, k = i < 4 ? this.bs[i] : this.guc_b, tam = i < 4 ? (j >= 0 ? YET[j][2] * (i === 3 ? 1.6 : 1) * 0.8 : 1) : GUC[o.kostum][2], hz = k <= 0 && (i === 4 || j >= 0);
       panel([x, y, 116, 58], i === 3 ? [54, 14, 28] : [18, 14, 38], 205, hz ? i === 4 ? acik(this.renk, 0.2) : i === 3 ? [255, 120, 130] : [150, 130, 240] : [70, 64, 90], 10, 2);
       if (i < 4 && j < 0) { yaz("boş", x + 58, y + 29, GRI, 13); continue; }
       if (i < 4) ekran.blit(simge(j, 34), [x + 5, y + 5]); else ciz_orta(kahraman_sprite(o.kostum, 40, 0), x + 22, y + 24);
@@ -736,7 +738,7 @@ class Sahis {
     if (this.yazi) { const [m, s, c, b] = this.yazi; yaz(m, 500, b ? 200 : 168, c, b ? 84 : 26, undefined, b ? "baslik" : true); }
     if (this.soz) o.konusma_kutusu(this.soz[0], this.soz[2], T_(this.soz[1]), 390);
     if (this.portal && !this.portal.cik) { const q = S.ekrana(0, -330, this.portal.z); const p = Math.sin(t * 5) * 6; if (q && q[0] > 0 && q[0] < W) { yaz("KAPIDAN GEÇ", q[0], sinirla(q[1] + p, 90, 480), ALTIN, 22, undefined, true); } else yaz("Kapı arkanda: dön ve ilerle", 500, 250, ALTIN, 22, undefined, true); }
-    else if (t < 14 && !this.bitti) { const A_ = e => Kumanda.ad3(e); const m = t < 7 ? `${Kol.aktif && this.o.kol_s.ileri[0] === 22 ? T_("Sol çubuk") : A_("ileri") + A_("sol") + A_("geri") + A_("sag")}: ${T_("yürü")}  ·  ${A_("zipla")}: ${T_("zıpla")}  ·  ${A_("siyril")}: ${T_("sıyrıl")}  ·  ${A_("egil")}: ${T_("eğil")}  ·  ${A_("yumruk")}/${A_("tekme")}: ${T_("yumruk/tekme")}` : `${A_("run")}: ${T_(Kol.aktif ? "basılı tut, okları sağ çubukla ya da yön tuşlarıyla çiz, bırak: büyü atılır" : "basılı tut, okları fareyle çiz, bırak: büyü atılır")}  ·  ${A_("hedef")}: ${T_("Bossa dön")}`; panel([170, 486, 660, 28], [8, 6, 18], 170); yaz(m, 500, 500, [235, 235, 250], 14, undefined, undefined, 640); }
+    else if (t < 14 && !this.bitti) { const A_ = e => Kumanda.ad3(e); const m = dk ? (DOKUN_DIL[o.dil] || DOKUN_DIL.en)[t < 7 ? 1 : 2] : t < 7 ? `${Kol.aktif && this.o.kol_s.ileri[0] === 22 ? T_("Sol çubuk") : A_("ileri") + A_("sol") + A_("geri") + A_("sag")}: ${T_("yürü")}  ·  ${A_("zipla")}: ${T_("zıpla")}  ·  ${A_("siyril")}: ${T_("sıyrıl")}  ·  ${A_("egil")}: ${T_("eğil")}  ·  ${A_("yumruk")}/${A_("tekme")}: ${T_("yumruk/tekme")}` : `${A_("run")}: ${T_(Kol.aktif ? "basılı tut, okları sağ çubukla ya da yön tuşlarıyla çiz, bırak: büyü atılır" : "basılı tut, okları fareyle çiz, bırak: büyü atılır")}  ·  ${A_("hedef")}: ${T_("Bossa dön")}`; const my = dk ? 130 : 486; panel([170, my, dk ? 570 : 660, 28], [8, 6, 18], 170); yaz(m, dk ? 455 : 500, my + 14, [235, 235, 250], 14, undefined, undefined, 640); }
     if (!window.TEST && !Kol.aktif && !this.kilitsiz && document.pointerLockElement !== tuval && !this.bitti) { panel([300, 340, 400, 40], [8, 6, 18], 220, ALTIN); yaz("Fareyi yakalamak için tıkla", 500, 360, ALTIN, 18, undefined, true); }
     if (this.portal?.cik) panel([0, 0, W, H], [255, 250, 235], Math.min(255, this.portal.cik * 255), undefined, 0);
     if (this.oldu_t) panel([0, 0, W, H], [30, 0, 0], Math.min(230, this.oldu_t * 240), undefined, 0);

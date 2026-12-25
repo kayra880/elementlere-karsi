@@ -111,7 +111,7 @@ const Kol = {
   basili(e) { return this.aktif && oyun.kol_ata[e].some(k => this.simdi[k]); },
   oku(dt) {
     let P = null;
-    try { P = [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected); } catch { return; }   // izin verilmeyen sayfa
+    try { P = typeof Dokun !== "undefined" && Dokun.acik() ? [Dokun.pad] : [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected); } catch { return; }   // izin verilmeyen sayfa
     this.var_ = P.length > 0;
     [this.once, this.simdi] = [this.simdi, this.once];
     this.simdi.fill(0);

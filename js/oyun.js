@@ -4128,6 +4128,7 @@ class Oyun {
     this.tuslar_ata = varsayilan(2); this.kol_ata = varsayilan(3); this.tuslar_s = varsayilan3(2); this.kol_s = varsayilan3(3); this.hassas = 100; this.kol_hiz = 100; this.kol_yardim = true; this.kol_ters = false;
     this.hikaye = {acik: false, gorus: 0, zorluk: 1, bolum: 1, cadi: 0}; this.dil = "tr"; this.s3 = null; this.sahne3 = null;
     this.grafik = /Intel|UHD|Iris|Vega|Radeon\(TM\) Graphics|SwiftShader|Basic Render/i.test(M.kart) ? 1 : 2;  // tümleşik ekran kartı: Orta
+    if (typeof Dokun !== "undefined" && Dokun.telefon()) this.grafik = window.OYUN2 ? 0 : 1;   // telefon: akıcılık önce
     this.parilti = true; this.huzme = true; this.yansitma = true; this.bukulme = true;
     this.fps = false; this.pencere_boy = 2; this.fps_deger = 60.0; this.canli = {}; this.duyuru = null;
     this.yol = null; this.yatan = []; this.ganimet = []; this.izler = []; this.hizli_t = 0; this.acilis = 0; this.ana_boss = 0;
@@ -7411,6 +7412,7 @@ class Menuler extends Oyun {
     yaz(TANRILAR[k], 830, 520, acik(TANRI_RENK[k], 0.3), 18, undefined, true);
     yaz(TANRI_UNVAN[k], 830, 544, BEYAZ, 13, undefined, undefined, 222);
     yaz(`Kontrol: ${this.kontrol === "wasd" ? "Klavye + Fare" : "Sadece Fare"}${Kol.var_ ? " + Oyun kolu" : ""}   ·   F11: tam ekran`, 500, 582, [200, 195, 230], 14);
+    if (typeof Secim !== "undefined") this.buton(Secim.yazi(8), 846, 14, 140, 36, () => Secim.degistir(), [150, 70, 24], 14);
   }
 
   // ---------- kontroller ----------
